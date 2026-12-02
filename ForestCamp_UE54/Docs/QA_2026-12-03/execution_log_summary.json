@@ -1,0 +1,22 @@
+{
+  "base_profile.log": {
+    "error_count": 0,
+    "clean_exit": true
+  },
+  "base_functional.log": {
+    "error_count": 0,
+    "clean_exit": true
+  },
+  "lake_profile.log": {
+    "error_count": 0,
+    "clean_exit": true
+  },
+  "return_functional.log": {
+    "error_count": 0,
+    "clean_exit": true
+  },
+  "scene_audit.log": {
+    "error_count": 3,
+    "clean_exit": true
+  }
+}

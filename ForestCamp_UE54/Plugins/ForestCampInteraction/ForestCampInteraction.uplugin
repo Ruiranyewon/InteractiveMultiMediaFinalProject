@@ -1,0 +1,22 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "0.1",
+  "FriendlyName": "Forest Camp Interaction",
+  "Description": "Mouse and OSC hand input, seated campfire interactions and level travel.",
+  "Category": "Gameplay",
+  "CanContainContent": true,
+  "Modules": [
+    {
+      "Name": "ForestCampInteraction",
+      "Type": "Runtime",
+      "LoadingPhase": "Default"
+    }
+  ],
+  "Plugins": [
+    {
+      "Name": "OSC",
+      "Enabled": true
+    }
+  ]
+}

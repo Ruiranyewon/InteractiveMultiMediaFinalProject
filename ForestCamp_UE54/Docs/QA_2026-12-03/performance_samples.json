@@ -1,0 +1,1115 @@
+{
+  "Profile(20261203_021642).csv": {
+    "file": "Profile(20261203_021642).csv",
+    "captured_frames": 200,
+    "excluded_initial_frames": 20,
+    "sample_frames": 180,
+    "metrics": {
+      "FrameTime": {
+        "n": 180,
+        "mean": 124.93867888888889,
+        "median": 122.18515,
+        "p50": 122.18515,
+        "p95": 138.2321,
+        "min": 1.3378,
+        "max": 483.4554
+      },
+      "GameThreadTime": {
+        "n": 180,
+        "mean": 3.1896494444444445,
+        "median": 1.7215,
+        "p50": 1.7215,
+        "p95": 2.5111,
+        "min": 0.9735,
+        "max": 87.0695
+      },
+      "RenderThreadTime": {
+        "n": 180,
+        "mean": 117.3575075888889,
+        "median": 121.9567,
+        "p50": 121.9567,
+        "p95": 135.4113,
+        "min": 0.094583,
+        "max": 165.9757
+      },
+      "RHIThreadTime": {
+        "n": 180,
+        "mean": 4.860768333333334,
+        "median": 4.8816,
+        "p50": 4.8816,
+        "p95": 6.1249,
+        "min": 0.1063,
+        "max": 7.34
+      },
+      "GPU/Total": {
+        "n": 180,
+        "mean": 123.65058333333333,
+        "median": 122.449,
+        "p50": 122.449,
+        "p95": 135.65,
+        "min": 0.0,
+        "max": 167.603
+      },
+      "RHI/DrawCalls": {
+        "n": 180,
+        "mean": 457.5388888888889,
+        "median": 433.0,
+        "p50": 433.0,
+        "p95": 695.0,
+        "min": 0.0,
+        "max": 854.0
+      },
+      "MemoryFreeMB": {
+        "n": 180,
+        "mean": 3771.2269138888887,
+        "median": 3866.8281,
+        "p50": 3866.8281,
+        "p95": 4006.2188,
+        "min": 3214.9688,
+        "max": 4056.875
+      },
+      "GPU/DistanceFields": {
+        "n": 179,
+        "mean": 0.01970949720670391,
+        "median": 0.019,
+        "p50": 0.019,
+        "p95": 0.028,
+        "min": 0.0,
+        "max": 0.072,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/GlobalDistanceFieldUpdate": {
+        "n": 179,
+        "mean": 0.02841340782122905,
+        "median": 0.011,
+        "p50": 0.011,
+        "p95": 0.039,
+        "min": 0.0,
+        "max": 1.358,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/AllocateRendertargets": {
+        "n": 179,
+        "mean": 0.00029608938547486034,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/VisibilityCommands": {
+        "n": 179,
+        "mean": 0.007837988826815643,
+        "median": 0.007,
+        "p50": 0.007,
+        "p95": 0.011,
+        "min": 0.0,
+        "max": 0.026,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/UpdateLumenSceneBuffers": {
+        "n": 179,
+        "mean": 0.011139664804469273,
+        "median": 0.01,
+        "p50": 0.01,
+        "p95": 0.022,
+        "min": 0.0,
+        "max": 0.032,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/GPUSceneUpdate": {
+        "n": 179,
+        "mean": 0.015480446927374302,
+        "median": 0.015,
+        "p50": 0.015,
+        "p95": 0.02,
+        "min": 0.0,
+        "max": 0.026,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Unaccounted": {
+        "n": 179,
+        "mean": 26.22891061452514,
+        "median": 25.974,
+        "p50": 25.974,
+        "p95": 30.518,
+        "min": 0.0,
+        "max": 34.504,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/FXSystemPreRender": {
+        "n": 179,
+        "mean": 0.0003016759776536313,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/BuildRenderingCommandsDeferred": {
+        "n": 179,
+        "mean": 0.0007374301675977654,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Prepass": {
+        "n": 179,
+        "mean": 0.363268156424581,
+        "median": 0.361,
+        "p50": 0.361,
+        "p95": 0.715,
+        "min": 0.0,
+        "max": 0.899,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/RenderVelocities": {
+        "n": 179,
+        "mean": 0.0009441340782122905,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.003,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/SortLights": {
+        "n": 179,
+        "mean": 0.0005363128491620112,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/LightFunctionAtlasGeneration": {
+        "n": 179,
+        "mean": 0.00045810055865921787,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/HZB": {
+        "n": 179,
+        "mean": 0.06533519553072625,
+        "median": 0.058,
+        "p50": 0.058,
+        "p95": 0.185,
+        "min": 0.0,
+        "max": 0.474,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/BeginOcclusionTests": {
+        "n": 179,
+        "mean": 0.00040782122905027934,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/SkyAtmosphereLUTs": {
+        "n": 179,
+        "mean": 0.0003798882681564246,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/CaptureConvolveSkyEnvMap": {
+        "n": 179,
+        "mean": 0.0005363128491620112,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/LumenSceneUpdate": {
+        "n": 179,
+        "mean": 4.775262569832402,
+        "median": 1.528,
+        "p50": 1.528,
+        "p95": 12.814,
+        "min": 0.0,
+        "max": 44.934,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/BuildRenderingCommands": {
+        "n": 179,
+        "mean": 0.008324022346368715,
+        "median": 0.008,
+        "p50": 0.008,
+        "p95": 0.01,
+        "min": 0.0,
+        "max": 0.044,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/LumenSceneLighting": {
+        "n": 179,
+        "mean": 4.16359217877095,
+        "median": 5.452,
+        "p50": 5.452,
+        "p95": 6.757,
+        "min": 0.0,
+        "max": 7.645,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Basepass": {
+        "n": 179,
+        "mean": 18.397826815642457,
+        "median": 17.662,
+        "p50": 17.662,
+        "p95": 25.584,
+        "min": 0.0,
+        "max": 27.889,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/ShadowDepths": {
+        "n": 179,
+        "mean": 58.88562569832402,
+        "median": 61.297,
+        "p50": 61.297,
+        "p95": 66.0,
+        "min": 0.0,
+        "max": 75.52,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/RenderDeferredLighting": {
+        "n": 179,
+        "mean": 8.557206703910614,
+        "median": 8.478,
+        "p50": 8.478,
+        "p95": 9.366,
+        "min": 0.0,
+        "max": 14.364,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/LumenScreenProbeGather": {
+        "n": 179,
+        "mean": 0.0008603351955307263,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.003,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/LumenReflections": {
+        "n": 179,
+        "mean": 0.4112178770949721,
+        "median": 0.402,
+        "p50": 0.402,
+        "p95": 0.508,
+        "min": 0.0,
+        "max": 0.718,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/TranslucentLighting": {
+        "n": 179,
+        "mean": 0.009748603351955307,
+        "median": 0.009,
+        "p50": 0.009,
+        "p95": 0.018,
+        "min": 0.0,
+        "max": 0.024,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Lights": {
+        "n": 179,
+        "mean": 0.2997486033519553,
+        "median": 0.334,
+        "p50": 0.334,
+        "p95": 0.42,
+        "min": 0.0,
+        "max": 0.447,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/ShadowProjection": {
+        "n": 179,
+        "mean": 0.28804469273743016,
+        "median": 0.267,
+        "p50": 0.267,
+        "p95": 0.481,
+        "min": 0.0,
+        "max": 0.542,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/TemporalSuperResolution": {
+        "n": 179,
+        "mean": 0.0011731843575418994,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.003,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/SkyAtmosphere": {
+        "n": 179,
+        "mean": 0.00031843575418994416,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/PostRenderOpsFX": {
+        "n": 179,
+        "mean": 0.0007653631284916201,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.004,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/FXSystemPostRenderOpaque": {
+        "n": 179,
+        "mean": 0.0004189944134078212,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Translucency": {
+        "n": 179,
+        "mean": 0.00034078212290502793,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Distortion": {
+        "n": 179,
+        "mean": 4.46927374301676e-05,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.0,
+        "min": 0.0,
+        "max": 0.001,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/Postprocessing": {
+        "n": 179,
+        "mean": 0.40520670391061453,
+        "median": 0.465,
+        "p50": 0.465,
+        "p95": 0.873,
+        "min": 0.0,
+        "max": 1.268,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/FrameRenderFinish": {
+        "n": 179,
+        "mean": 0.00824022346368715,
+        "median": 0.006,
+        "p50": 0.006,
+        "p95": 0.01,
+        "min": 0.0,
+        "max": 0.182,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/SlateUI": {
+        "n": 179,
+        "mean": 0.017480446927374303,
+        "median": 0.014,
+        "p50": 0.014,
+        "p95": 0.024,
+        "min": 0.0,
+        "max": 0.199,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/RenderAnisotropyPass": {
+        "n": 179,
+        "mean": 0.000558659217877095,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPU/MotionBlur": {
+        "n": 179,
+        "mean": 0.00044134078212290504,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002,
+        "excluded_capture_frame_numbers": [
+          118
+        ]
+      },
+      "GPUTime": {
+        "n": 180,
+        "mean": 123.66203555555556,
+        "median": 121.75345,
+        "p50": 121.75345,
+        "p95": 134.6766,
+        "min": 111.566,
+        "max": 165.1636
+      },
+      "RHI/PrimitivesDrawn": {
+        "n": 180,
+        "mean": 56440706.46111111,
+        "median": 55896771.0,
+        "p50": 55896771.0,
+        "p95": 62188044.0,
+        "min": 0.0,
+        "max": 83060170.0
+      },
+      "PhysicalUsedMB": {
+        "n": 180,
+        "mean": 1244.459111111111,
+        "median": 1230.86715,
+        "p50": 1230.86715,
+        "p95": 1424.5938,
+        "min": 1157.0312,
+        "max": 1493.0938
+      },
+      "Exclusive/GameThread/DebugHUD": {
+        "n": 180,
+        "mean": 0.04737337777777778,
+        "median": 0.046542,
+        "p50": 0.046542,
+        "p95": 0.061833,
+        "min": 0.017125,
+        "max": 0.088708
+      }
+    },
+    "average_observed_fps": 8.003926477318727,
+    "gpu_pass_anomalies": [
+      {
+        "capture_frame_number_1_based": 118,
+        "raw_gpu_values_ms": {
+          "GPU/Unaccounted": -3167188.25,
+          "GPU/Basepass": 3167230.75
+        },
+        "frame_time_ms": 122.4768,
+        "gpu_total_ms": 123.386,
+        "reason": "Physically inconsistent paired GPU-pass timings; suspected GPU timestamp attribution anomaly. This is not a multi-million-ms real stall."
+      }
+    ],
+    "gpu_pass_valid_frames": 179,
+    "gpu_pass_filter_policy": "Exclude every GPU sub-pass on flagged frame(s); retain valid FrameTime, GPUTime and GPU/Total on those frames. Raw CSV is unchanged.",
+    "percentile_method": "Nearest-rank p95; median is ordinary sample median.",
+    "captured_duration_seconds": 30.5563442,
+    "sample_duration_seconds": 22.488962200000003,
+    "raw_csv_sha256": "c7138bc332f198d69086b61b016b9abe5c4427a23927c4117ede81191a59d2ec",
+    "scene": "Lake",
+    "environment": {
+      "engine": "UE 5.4.4 Editor -game",
+      "os": "macOS 15.6.1",
+      "gpu_cpu": "Apple M3 Pro",
+      "physical_memory_gb": 18,
+      "resolution": [
+        1280,
+        720
+      ],
+      "shader_platform": "METAL_SM5",
+      "build": "Development"
+    },
+    "limitations": [
+      "Warm-up exclusion is 20 frames, not 20 seconds.",
+      "Short initial run with current camera path, not a steady-state or eight-hour soak test.",
+      "Target exhibition device/resolution/FPS is not finalized.",
+      "Ticks/* values are counts, not CPU timings.",
+      "RenderThreadTime can contain synchronization waits; do not attribute its full duration to CPU rendering work.",
+      "GPU sub-pass timings are profiler categories, not guaranteed additive or fully attributed.",
+      "PhysicalUsedMB is a process-side CSV metric, not dedicated GPU memory usage."
+    ]
+  },
+  "Profile(20261203_021323).csv": {
+    "file": "Profile(20261203_021323).csv",
+    "captured_frames": 100,
+    "excluded_initial_frames": 20,
+    "sample_frames": 80,
+    "metrics": {
+      "FrameTime": {
+        "n": 80,
+        "mean": 91.19294125,
+        "median": 88.9388,
+        "p50": 88.9388,
+        "p95": 98.8155,
+        "min": 0.8981,
+        "max": 349.2063
+      },
+      "GameThreadTime": {
+        "n": 80,
+        "mean": 2.47560125,
+        "median": 1.39255,
+        "p50": 1.39255,
+        "p95": 1.6766,
+        "min": 0.6016,
+        "max": 89.3851
+      },
+      "RenderThreadTime": {
+        "n": 80,
+        "mean": 86.81867875,
+        "median": 88.8856,
+        "p50": 88.8856,
+        "p95": 98.4771,
+        "min": 0.1002,
+        "max": 99.4165
+      },
+      "RHIThreadTime": {
+        "n": 80,
+        "mean": 4.5247,
+        "median": 4.55485,
+        "p50": 4.55485,
+        "p95": 5.4903,
+        "min": 0.1011,
+        "max": 5.964
+      },
+      "GPU/Total": {
+        "n": 80,
+        "mean": 90.9258125,
+        "median": 89.7515,
+        "p50": 89.7515,
+        "p95": 98.722,
+        "min": 84.109,
+        "max": 99.691
+      },
+      "RHI/DrawCalls": {
+        "n": 80,
+        "mean": 396.575,
+        "median": 395.5,
+        "p50": 395.5,
+        "p95": 444.0,
+        "min": 0.0,
+        "max": 457.0
+      },
+      "MemoryFreeMB": {
+        "n": 80,
+        "mean": 3760.49099875,
+        "median": 3764.28905,
+        "p50": 3764.28905,
+        "p95": 3843.0781,
+        "min": 3597.4375,
+        "max": 3866.8594
+      },
+      "GPU/DistanceFields": {
+        "n": 80,
+        "mean": 0.0428,
+        "median": 0.015,
+        "p50": 0.015,
+        "p95": 0.022,
+        "min": 0.011,
+        "max": 1.28
+      },
+      "GPU/GlobalDistanceFieldUpdate": {
+        "n": 80,
+        "mean": 0.000475,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/AllocateRendertargets": {
+        "n": 80,
+        "mean": 0.0004,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/VisibilityCommands": {
+        "n": 80,
+        "mean": 0.0162875,
+        "median": 0.008,
+        "p50": 0.008,
+        "p95": 0.011,
+        "min": 0.006,
+        "max": 0.36
+      },
+      "GPU/UpdateLumenSceneBuffers": {
+        "n": 80,
+        "mean": 0.0107375,
+        "median": 0.01,
+        "p50": 0.01,
+        "p95": 0.016,
+        "min": 0.006,
+        "max": 0.025
+      },
+      "GPU/GPUSceneUpdate": {
+        "n": 80,
+        "mean": 0.01625,
+        "median": 0.015,
+        "p50": 0.015,
+        "p95": 0.021,
+        "min": 0.007,
+        "max": 0.078
+      },
+      "GPU/Unaccounted": {
+        "n": 80,
+        "mean": 26.035425,
+        "median": 25.972,
+        "p50": 25.972,
+        "p95": 26.734,
+        "min": 24.996,
+        "max": 30.748
+      },
+      "GPU/FXSystemPreRender": {
+        "n": 80,
+        "mean": 0.0246375,
+        "median": 0.02,
+        "p50": 0.02,
+        "p95": 0.027,
+        "min": 0.012,
+        "max": 0.281
+      },
+      "GPU/BuildRenderingCommandsDeferred": {
+        "n": 80,
+        "mean": 0.000825,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/Prepass": {
+        "n": 80,
+        "mean": 0.0210625,
+        "median": 0.006,
+        "p50": 0.006,
+        "p95": 0.009,
+        "min": 0.004,
+        "max": 0.626
+      },
+      "GPU/RenderVelocities": {
+        "n": 80,
+        "mean": 0.0011,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.003
+      },
+      "GPU/SortLights": {
+        "n": 80,
+        "mean": 0.0004375,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/LightFunctionAtlasGeneration": {
+        "n": 80,
+        "mean": 0.00036250000000000003,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/HZB": {
+        "n": 80,
+        "mean": 0.0476125,
+        "median": 0.010499999999999999,
+        "p50": 0.010499999999999999,
+        "p95": 0.177,
+        "min": 0.006,
+        "max": 0.32
+      },
+      "GPU/BeginOcclusionTests": {
+        "n": 80,
+        "mean": 0.00042500000000000003,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/SkyAtmosphereLUTs": {
+        "n": 80,
+        "mean": 0.0002625,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/CaptureConvolveSkyEnvMap": {
+        "n": 80,
+        "mean": 0.00036250000000000003,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/LumenSceneUpdate": {
+        "n": 80,
+        "mean": 4.552875,
+        "median": 2.364,
+        "p50": 2.364,
+        "p95": 12.107,
+        "min": 0.005,
+        "max": 12.327
+      },
+      "GPU/BuildRenderingCommands": {
+        "n": 80,
+        "mean": 0.0080125,
+        "median": 0.008,
+        "p50": 0.008,
+        "p95": 0.011,
+        "min": 0.005,
+        "max": 0.012
+      },
+      "GPU/LumenSceneLighting": {
+        "n": 80,
+        "mean": 1.8127125,
+        "median": 1.774,
+        "p50": 1.774,
+        "p95": 2.087,
+        "min": 1.469,
+        "max": 3.286
+      },
+      "GPU/Basepass": {
+        "n": 80,
+        "mean": 21.07265,
+        "median": 21.139499999999998,
+        "p50": 21.139499999999998,
+        "p95": 23.064,
+        "min": 17.987,
+        "max": 26.173
+      },
+      "GPU/ShadowDepths": {
+        "n": 80,
+        "mean": 26.8330875,
+        "median": 27.8355,
+        "p50": 27.8355,
+        "p95": 29.195,
+        "min": 23.154,
+        "max": 31.452
+      },
+      "GPU/RenderDeferredLighting": {
+        "n": 80,
+        "mean": 8.7957375,
+        "median": 8.756,
+        "p50": 8.756,
+        "p95": 9.184,
+        "min": 8.276,
+        "max": 10.372
+      },
+      "GPU/LumenScreenProbeGather": {
+        "n": 80,
+        "mean": 0.000925,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.003,
+        "min": 0.0,
+        "max": 0.003
+      },
+      "GPU/LumenReflections": {
+        "n": 80,
+        "mean": 0.79725,
+        "median": 0.794,
+        "p50": 0.794,
+        "p95": 0.854,
+        "min": 0.755,
+        "max": 0.882
+      },
+      "GPU/TranslucentLighting": {
+        "n": 80,
+        "mean": 0.0097375,
+        "median": 0.009,
+        "p50": 0.009,
+        "p95": 0.017,
+        "min": 0.006,
+        "max": 0.024
+      },
+      "GPU/Lights": {
+        "n": 80,
+        "mean": 0.33515,
+        "median": 0.349,
+        "p50": 0.349,
+        "p95": 0.375,
+        "min": 0.201,
+        "max": 0.389
+      },
+      "GPU/ShadowProjection": {
+        "n": 80,
+        "mean": 0.2644375,
+        "median": 0.255,
+        "p50": 0.255,
+        "p95": 0.393,
+        "min": 0.172,
+        "max": 0.405
+      },
+      "GPU/TemporalSuperResolution": {
+        "n": 80,
+        "mean": 0.0010625,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.003
+      },
+      "GPU/SkyAtmosphere": {
+        "n": 80,
+        "mean": 0.00045,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/PostRenderOpsFX": {
+        "n": 80,
+        "mean": 0.0009,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.002,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/FXSystemPostRenderOpaque": {
+        "n": 80,
+        "mean": 0.07545,
+        "median": 0.063,
+        "p50": 0.063,
+        "p95": 0.173,
+        "min": 0.011,
+        "max": 0.424
+      },
+      "GPU/Translucency": {
+        "n": 80,
+        "mean": 0.00030000000000000003,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/Distortion": {
+        "n": 80,
+        "mean": 0.00025,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.001
+      },
+      "GPU/Postprocessing": {
+        "n": 80,
+        "mean": 0.1192875,
+        "median": 0.0225,
+        "p50": 0.0225,
+        "p95": 0.763,
+        "min": 0.012,
+        "max": 0.828
+      },
+      "GPU/FrameRenderFinish": {
+        "n": 80,
+        "mean": 0.008475,
+        "median": 0.006,
+        "p50": 0.006,
+        "p95": 0.012,
+        "min": 0.004,
+        "max": 0.131
+      },
+      "GPU/SlateUI": {
+        "n": 80,
+        "mean": 0.0141125,
+        "median": 0.013,
+        "p50": 0.013,
+        "p95": 0.019,
+        "min": 0.01,
+        "max": 0.028
+      },
+      "GPU/RenderAnisotropyPass": {
+        "n": 80,
+        "mean": 0.0005625000000000001,
+        "median": 0.001,
+        "p50": 0.001,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/MotionBlur": {
+        "n": 80,
+        "mean": 0.0004375,
+        "median": 0.0,
+        "p50": 0.0,
+        "p95": 0.001,
+        "min": 0.0,
+        "max": 0.002
+      },
+      "GPU/ParticleSimulation": {
+        "n": 80,
+        "mean": 0.0024875,
+        "median": 0.002,
+        "p50": 0.002,
+        "p95": 0.005,
+        "min": 0.0,
+        "max": 0.006
+      },
+      "GPUTime": {
+        "n": 80,
+        "mean": 90.5701625,
+        "median": 89.6408,
+        "p50": 89.6408,
+        "p95": 98.246,
+        "min": 83.717,
+        "max": 99.1308
+      },
+      "RHI/PrimitivesDrawn": {
+        "n": 80,
+        "mean": 33210819.425,
+        "median": 32101050.0,
+        "p50": 32101050.0,
+        "p95": 38096137.0,
+        "min": 0.0,
+        "max": 38113821.0
+      },
+      "PhysicalUsedMB": {
+        "n": 80,
+        "mean": 1050.33476875,
+        "median": 1046.1484500000001,
+        "p50": 1046.1484500000001,
+        "p95": 1074.1875,
+        "min": 1032.5625,
+        "max": 1100.4531
+      },
+      "Exclusive/GameThread/DebugHUD": {
+        "n": 80,
+        "mean": 0.0436598875,
+        "median": 0.0443125,
+        "p50": 0.0443125,
+        "p95": 0.057167,
+        "min": 0.014458,
+        "max": 0.063625
+      }
+    },
+    "average_observed_fps": 10.965761014973294,
+    "gpu_pass_anomalies": [],
+    "gpu_pass_valid_frames": 80,
+    "gpu_pass_filter_policy": "Exclude every GPU sub-pass on flagged frame(s); retain valid FrameTime, GPUTime and GPU/Total on those frames. Raw CSV is unchanged.",
+    "percentile_method": "Nearest-rank p95; median is ordinary sample median.",
+    "captured_duration_seconds": 16.372841799999993,
+    "sample_duration_seconds": 7.2954353,
+    "raw_csv_sha256": "3ab32ce65d864e6b1250055e5231f75fce38afe60b2ed6d76c72d96ada042808",
+    "scene": "BaseCamp",
+    "environment": {
+      "engine": "UE 5.4.4 Editor -game",
+      "os": "macOS 15.6.1",
+      "gpu_cpu": "Apple M3 Pro",
+      "physical_memory_gb": 18,
+      "resolution": [
+        1280,
+        720
+      ],
+      "shader_platform": "METAL_SM5",
+      "build": "Development"
+    },
+    "limitations": [
+      "Warm-up exclusion is 20 frames, not 20 seconds.",
+      "Short initial run with current camera path, not a steady-state or eight-hour soak test.",
+      "Target exhibition device/resolution/FPS is not finalized.",
+      "Ticks/* values are counts, not CPU timings.",
+      "RenderThreadTime can contain synchronization waits; do not attribute its full duration to CPU rendering work.",
+      "GPU sub-pass timings are profiler categories, not guaranteed additive or fully attributed.",
+      "PhysicalUsedMB is a process-side CSV metric, not dedicated GPU memory usage."
+    ]
+  }
+}

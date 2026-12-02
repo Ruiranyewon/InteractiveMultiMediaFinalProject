@@ -1,0 +1,13 @@
+{
+  "portable": {
+    "source_files": 20,
+    "same": true,
+    "different": []
+  },
+  "host": {
+    "source_files": 20,
+    "same": true,
+    "different": []
+  },
+  "latest_source_mtime": "2026-12-03T01:50:55.614133"
+}

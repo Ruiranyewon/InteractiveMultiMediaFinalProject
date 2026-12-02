@@ -1,0 +1,45 @@
+# Unreal generated output, including output inside source plugins.
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Revisions/
+
+# Machine-local engine settings may contain an Android File Server credential.
+# Track DefaultEngine.template.ini instead; NEVER force-add this local file.
+/Config/DefaultEngine.ini
+*.local.ini
+
+# IDE / operating-system state.
+.vs/
+.idea/
+.vscode/
+*.sln
+*.suo
+*.VC.db
+*.VC.opendb
+*.vcxproj
+*.vcxproj.filters
+*.vcxproj.user
+*.xcodeproj/
+*.xcworkspace/
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+
+# Local credentials, scratch data, and backup files.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.log
+*.tmp
+*.bak
+*~
+__pycache__/
+*.pyc

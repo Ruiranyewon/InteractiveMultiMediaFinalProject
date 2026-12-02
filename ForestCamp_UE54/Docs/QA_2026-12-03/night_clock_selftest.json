@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "failures": 0,
+  "configured_duration_seconds": 28800.000,
+  "preview_mode": false,
+  "levels_visited": 3,
+  "checks": [
+    "PASS 0 real hours map to 22:00",
+    "PASS 2 real hours map to 23:00",
+    "PASS 4 real hours map to 00:00",
+    "PASS 6 real hours map to 01:00",
+    "PASS 8 real hours map to 02:00",
+    "PASS Negative elapsed time clamps to 22:00",
+    "PASS After eight hours the clock holds 02:00",
+    "PASS One real second advances half a virtual second",
+    "PASS Midnight occurs after four real hours",
+    "PASS Invalid duration falls back to eight hours",
+    "PASS Repeated StartIfNeeded preserves session start and duration",
+    "PASS Clock available in L_BaseCamp",
+    "PASS Clock available in L_Lake",
+    "PASS Clock persists across level load into L_Lake",
+    "PASS Clock available in L_Hill_Test",
+    "PASS Clock persists across level load into L_Hill_Test"
+  ]
+}

@@ -1,0 +1,306 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/HUD.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "OSCMessage.h"
+#include "ForestCampLakeTypes.h"
+#include "ForestCampInteraction.generated.h"
+
+class AStaticMeshActor;
+class ACharacter;
+class UOSCServer;
+class UParticleSystem;
+class UParticleSystemComponent;
+class UPointLightComponent;
+class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class AForestCampCooler;
+
+UENUM(BlueprintType)
+enum class EFCItemKind : uint8 { Firewood, TealPowder, RosePowder, VioletPowder };
+
+USTRUCT(BlueprintType)
+struct FFCHandState
+{
+    GENERATED_BODY()
+    UPROPERTY(BlueprintReadOnly) FVector Sample = FVector(.5,.6,.3);
+    UPROPERTY(BlueprintReadOnly) bool bGrip = false;
+    UPROPERTY(BlueprintReadOnly) bool bTracked = true;
+    UPROPERTY(BlueprintReadOnly) FVector WorldPosition = FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly) int32 HeldItem = INDEX_NONE;
+    double LastSampleTime = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FFCItemBinding
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<AStaticMeshActor> SourceActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) EFCItemKind Kind = EFCItemKind::Firewood;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FString DisplayName;
+    FTransform Home;
+    FVector CenterOffset = FVector::ZeroVector;
+    int32 Holder = INDEX_NONE;
+    double ReturnAt = 0;
+};
+
+USTRUCT(BlueprintType)
+struct FFCTravelBinding
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TObjectPtr<AActor> SignActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FName LevelName;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) FString DisplayName;
+};
+
+UCLASS()
+class FORESTCAMPINTERACTION_API UFCSessionState : public UGameInstanceSubsystem
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY() int32 Fuel = 0;
+    UPROPERTY() FLinearColor FireColor = FLinearColor(1.f,.20f,.025f);
+    UPROPERTY() FString ColorName = TEXT("Warm orange");
+    UPROPERTY() bool bInputModeInitialized = false;
+    UPROPERTY() bool bOSCInputEnabled = false;
+    UPROPERTY() bool bGyroModeInitialized = false;
+    UPROPERTY() bool bGyroInputEnabled = false;
+    UPROPERTY() int32 AutomationTravelStep = 0;
+    UPROPERTY() int32 AutomationFailures = 0;
+    UPROPERTY() TArray<FString> AutomationResults;
+};
+
+UCLASS(Blueprintable)
+class FORESTCAMPINTERACTION_API AForestCampInteractionDirector : public AActor
+{
+    GENERATED_BODY()
+public:
+    AForestCampInteractionDirector();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Scene") bool bBaseCamp = true;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Presentation", meta=(ToolTip="Show target bounds, fish/cooler outlines, and the fire drop ring for editor debugging. Leave off for exhibition.")) bool bShowInteractionDebug = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Scene") TArray<FFCItemBinding> Items;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Scene") TArray<FFCTravelBinding> TravelSigns;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Scene") TArray<TObjectPtr<AActor>> OldFireLights;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") TObjectPtr<AActor> SeatActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") FVector SeatEye = FVector(-1193.3,269,168);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") FVector StandPoint = FVector(-1193.3,119,150);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") FRotator SeatFacing = FRotator(-16.5,90,0);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") float SeatReach = 450;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat", meta=(ClampMin="60", ClampMax="110")) float SeatFieldOfView = 90;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat", meta=(ClampMin="0.2")) float SeatHoldSeconds = .9f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Seat") bool bEnableSeatOutsideBaseCamp = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") FVector FirePosition = FVector(-1200,500,86);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") float FireDropRadius = 95;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") int32 MaximumFuel = 6;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ClampMin="0.05")) float InitialFireScale = .35f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ClampMin="0.0")) float FireScalePerLog = .16f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") float BaseFireLumens = 420;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") float LumensPerFirewood = 90;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") TObjectPtr<UParticleSystem> FireTemplate;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") TObjectPtr<UMaterialInterface> FireTintMaterial;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") TObjectPtr<UMaterialInterface> HandMaterial;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MinimumReach = 40;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MaximumReach = 450;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float GrabDistance = 42;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MouseSensitivity = .0018f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float HandSmoothing = 18;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") bool bUseOSC = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") FString OSCListenAddress = TEXT("127.0.0.1");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") int32 OSCPort = 9000;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") FString LeftOSCAddress = TEXT("/forest/hand/left");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") FString RightOSCAddress = TEXT("/forest/hand/right");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") FVector InputMinimum = FVector::ZeroVector;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") FVector InputMaximum = FVector::OneVector;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") bool bMirrorX = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") bool bInvertY = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") float TrackingTimeout = .65f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Travel") float SignHoldSeconds = .9f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") bool bEnableLakeFishing = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") TObjectPtr<AActor> RodActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") TObjectPtr<AActor> BobberActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") TObjectPtr<AActor> CaughtFishActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") TObjectPtr<AForestCampCooler> CoolerActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") FRotator LakeEntryFacing = FRotator::ZeroRotator;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") FVector FishingWaterPoint = FVector(4250,-150,14);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") FVector RodTipLocalOffset = FVector(204,0,-3);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene") FVector2D FishDisplayScreenPosition = FVector2D(.50,.48);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Scene", meta=(ClampMin="30")) float FishDisplayDepth = 100;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Gyro") bool bUseGyroOSC = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Gyro") FString RodOSCAddress = TEXT("/forest/rod/rotation");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Gyro") FFCRodInputConfig RodInputConfig;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float BiteWaitSeconds = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float BiteWindowSeconds = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules") float CatchLiftDegrees = 25;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float CatchHoldSeconds = .2f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float PostureHoldSeconds = .65f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0")) float PostureMaxAngularSpeed = 14;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules") float ReleasePitchDegrees = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules") float StoragePitchDegrees = -28;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.1")) float ReleaseToleranceDegrees = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.1")) float StorageToleranceDegrees = 8;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.1")) float PostureRollToleranceDegrees = 12;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float ReleaseDurationSeconds = .8f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float StoreDurationSeconds = .8f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.05")) float PostActionCooldownSeconds = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules") ELakeStoreGesture StoreGesture = ELakeStoreGesture::ReleaseOrHold;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.1")) float StoreHoldSeconds = .9f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Rules", meta=(ClampMin="0.1")) float StopHoldSeconds = .9f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Selection") FVector4 LakeStopScreenRect = FVector4(.80,.70,.98,.79);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Lake|Selection", meta=(ClampMin="0", ClampMax="0.1")) float LakeSelectionPadding = .02f;
+
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") ELakeFishingState LakeFishingState = ELakeFishingState::EntryView;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") FFCRodInputState RodState;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") FVector RodZeroDegrees = FVector::ZeroVector;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") bool bLakeInputReady = false;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") bool bLakePostureConfigValid = true;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") float LakeActionProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") float LakeBiteProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") float LakeStopProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") float LakeStoreProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") float LakeStateSeconds = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") FString LakeHint;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") int32 HeldFishHand = INDEX_NONE;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") int32 StoredFishCount = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Lake|State") int32 ReleasedFishCount = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") TArray<FFCHandState> Hands;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 ActiveHand = 1;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 Fuel = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") FLinearColor FireColor;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") FString FireColorName;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") bool bSeated = false;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") FString Status;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") float TravelProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") float SeatProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") bool bHoverSeat = false;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") FString HoverLabel;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 HoverItem = INDEX_NONE;
+
+    UFUNCTION(BlueprintCallable, Category="Camp|Input") void SubmitHandSample(int32 Hand, float X, float Y, float Depth, bool bClosed, bool bTracked=true);
+    UFUNCTION(BlueprintCallable, Category="Camp|Input") void EnableOSCInput(bool bEnabled);
+    UFUNCTION(BlueprintCallable, Category="Lake|Input") void SubmitRodSample(float Pitch, float Roll, float Yaw, bool bTracked=true);
+    UFUNCTION(BlueprintCallable, Category="Lake|Input") void ZeroRodInput();
+    UFUNCTION(BlueprintCallable, Category="Lake|Input") void EnableGyroOSCInput(bool bEnabled);
+    UFUNCTION(BlueprintCallable, Category="Lake|Actions") void StopLakeFishing();
+    UFUNCTION(BlueprintPure, Category="Lake|Selection") bool GetLakeCoolerScreenRect(FVector4& OutRect) const;
+    UFUNCTION(BlueprintImplementableEvent, Category="Lake|Events") void OnLakeBite();
+    UFUNCTION(BlueprintImplementableEvent, Category="Lake|Events") void OnLakeFishingStateChanged(ELakeFishingState PreviousState, ELakeFishingState NewState);
+    UFUNCTION(BlueprintPure, Category="Camp|Input") bool IsHandAwaitingRelease(int32 Hand) const;
+    UFUNCTION(BlueprintCallable, Category="Camp|Actions") void ToggleSeat();
+    UFUNCTION(BlueprintCallable, Category="Camp|Actions") void ResetCamp();
+    UFUNCTION(BlueprintCallable, Category="Camp|Actions") bool GrabItem(int32 Hand, int32 Item);
+    UFUNCTION(BlueprintCallable, Category="Camp|Actions") void ReleaseHand(int32 Hand, bool bCancel=false);
+    UFUNCTION(BlueprintCallable, Category="Camp|Actions") void ReturnToBaseCamp();
+    UFUNCTION(BlueprintPure, Category="Camp|Travel") bool CanTravelTo(FName LevelName) const;
+    UFUNCTION(BlueprintCallable, Category="Camp|Test") void StartSelfTest();
+    bool Project(const FVector& World, FVector2D& Screen) const;
+    float ReachForHand(int32 Hand) const;
+
+private:
+    UPROPERTY(Transient) TObjectPtr<APlayerController> PC;
+    UPROPERTY(Transient) TObjectPtr<ACharacter> Player;
+    UPROPERTY(Transient) TObjectPtr<UOSCServer> OSCServer;
+    UPROPERTY(Transient) TObjectPtr<UParticleSystemComponent> FireParticles;
+    UPROPERTY(Transient) TObjectPtr<UPointLightComponent> FireLight;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FireMID;
+    UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> HandMarkers;
+    UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LakeFishingLineVisual;
+    bool PreviousGrip[2] = {false,false};
+    bool GripLatch[2] = {false,false};
+    bool HandNeedsRelease[2] = {true,true};
+    bool bLookEnabled = true;
+    bool bReady = false;
+    float CurrentFireScale = .35f;
+    double StatusUntil = 0;
+    int32 PendingSign = INDEX_NONE;
+    int32 PendingSignHand = INDEX_NONE;
+    float SignTimer = 0;
+    int32 PendingSeatHand = INDEX_NONE;
+    float SeatTimer = 0;
+    float StandingFieldOfView = 90;
+    bool bTravelling = false;
+    int32 SelfTestStage = -1;
+    double NextTestTime = 0;
+    double ReviewStart = -1;
+    int32 ReviewStage = 0;
+    double LakeReviewStart = -1;
+    int32 LakeReviewStage = 0;
+    bool bLakeFishingTestRunning = false;
+    bool bReturnTestRunning = false;
+    bool bLakeInitialized = false;
+    bool bLakeCatchArmed = false;
+    bool LakePreviousGrip[2] = {false,false};
+    FTransform RodHomeTransform;
+    FTransform BobberHomeTransform;
+    FTransform CaughtFishHomeTransform;
+    FVector MouseRodDegrees = FVector::ZeroVector;
+    FVector LakeFishActionStart = FVector::ZeroVector;
+    TArray<TWeakObjectPtr<AActor>> LakeRestRigActors;
+    TArray<bool> LakeRestRigHidden;
+    float LakeWaitTimer = 0;
+    float LakeCatchTimer = 0;
+    float LakeReleaseTimer = 0;
+    float LakeStorageTimer = 0;
+    float LakeStopTimer = 0;
+    float LakeStoreTimer = 0;
+    float LakeCooldownRemaining = 0;
+    int32 LakeStopHand = INDEX_NONE;
+    TArray<FString> TestResults;
+    int32 TestFailures = 0;
+    void InitializePlayer();
+    void AnchorSeatedCamera();
+    void UpdateMouse();
+    void UpdateHands(float Dt);
+    void UpdateSeatSelection(float Dt);
+    void UpdateFire(float Dt);
+    void UpdateTravel(float Dt);
+    void Consume(int32 Item);
+    void ReturnItem(int32 Item);
+    void SaveFireState();
+    void ResetHandActionGate();
+    void SetHandSample(int32 Hand, float X, float Y, float Depth, bool bClosed, bool bTracked, bool bGripWasSampled);
+    bool IsHandOverSeat(int32 Hand) const;
+    void TravelTo(FName LevelName);
+    void Say(const FString& Message, float Seconds=3);
+    int32 FindNearbyItem(int32 Hand) const;
+    int32 FindSign(int32 Hand, bool bRequireEligible=true) const;
+    FVector PositionForSample(const FVector& Sample) const;
+    void OnOSC(const FOSCMessage& Message, const FString& IP, uint16 Port);
+    void TickSelfTest();
+    void StartLakeReview();
+    void TickLakeReview();
+    void StartLakeFishingTest();
+    void TickLakeFishingTest();
+    void StartReturnTest();
+    void TickReturnTest(float Dt);
+    void InitializeLakeFishing();
+    void UpdateLakeFishingMouse(float Dt);
+    void UpdateLakeFishing(float Dt);
+    void UpdateRodInput(float Dt);
+    void BeginLakeFishing();
+    void CleanupLakeFishing();
+    void SetLakeFishingState(ELakeFishingState State);
+    void ResetLakeStableProgress();
+    void UpdateLakeVisuals(float Dt);
+    bool IsHandOverLakeActor(int32 Hand, AActor* Actor) const;
+    bool IsHandInLakeRect(int32 Hand, const FVector4& Rect) const;
+    bool ProjectLakeBounds(const FVector& Center, const FVector& Extent, FVector4& OutRect) const;
+    bool UpdateOSCListener();
+    bool IsLakeReturnHoldActive() const;
+    void TestCheck(const FString& Name, bool bPassed);
+    void TestHandAtWorld(int32 Hand,const FVector& World,bool Grip);
+};
+
+UCLASS()
+class FORESTCAMPINTERACTION_API AFCInteractionHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    virtual void DrawHUD() override;
+};

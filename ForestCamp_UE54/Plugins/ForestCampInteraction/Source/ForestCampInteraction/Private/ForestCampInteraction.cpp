@@ -1,0 +1,494 @@
+#include "ForestCampInteraction.h"
+#include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/InputComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "OSCManager.h"
+#include "OSCServer.h"
+#include "Particles/ParticleSystemComponent.h"
+#include "Particles/ParticleSystem.h"
+#include "Particles/ParticleEmitter.h"
+#include "Particles/ParticleLODLevel.h"
+#include "Particles/ParticleModuleRequired.h"
+#include "UObject/ConstructorHelpers.h"
+#include "DrawDebugHelpers.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+
+AForestCampInteractionDirector::AForestCampInteractionDirector()
+{
+    PrimaryActorTick.bCanEverTick=true;
+    RootComponent=CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+    FireParticles=CreateDefaultSubobject<UParticleSystemComponent>(TEXT("InteractiveFire"));
+    FireParticles->SetupAttachment(RootComponent);FireParticles->bAutoActivate=false;
+    FireLight=CreateDefaultSubobject<UPointLightComponent>(TEXT("InteractiveFireLight"));
+    FireLight->SetupAttachment(RootComponent);FireLight->SetMobility(EComponentMobility::Movable);
+    FireLight->SetCastShadows(false);FireLight->SetIntensityUnits(ELightUnits::Lumens);FireLight->SetAttenuationRadius(500);
+    FireLight->SetVisibility(false);
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    LakeFishingLineVisual=CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LakeFishingLine"));
+    LakeFishingLineVisual->SetupAttachment(RootComponent);LakeFishingLineVisual->SetStaticMesh(Cylinder.Object);
+    LakeFishingLineVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);LakeFishingLineVisual->SetCastShadow(false);
+    LakeFishingLineVisual->SetMobility(EComponentMobility::Movable);LakeFishingLineVisual->SetVisibility(false);
+    for(int32 H=0;H<2;++H){
+        auto* M=CreateDefaultSubobject<UStaticMeshComponent>(H==0?TEXT("LeftHand"):TEXT("RightHand"));
+        M->SetupAttachment(RootComponent);M->SetStaticMesh(Sphere.Object);M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        M->SetCastShadow(false);M->SetWorldScale3D(FVector(.045));HandMarkers.Add(M);
+    }
+    Hands.SetNum(2);Hands[0].Sample=FVector(.38,.65,.30);Hands[1].Sample=FVector(.62,.65,.30);
+    FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");
+}
+
+void AForestCampInteractionDirector::BeginPlay()
+{
+    Super::BeginPlay();
+    // Explicit map bindings also work in packaged builds; labels are an editor fallback.
+    if(!IsValid(SeatActor)){
+        const FString SeatLabel=bBaseCamp?TEXT("IA_Chair_01_Connected"):TEXT("IA_Lake_Chair_01_Connected");
+        for(TActorIterator<AActor> It(GetWorld());It;++It)
+            if(It->GetActorNameOrLabel()==SeatLabel){SeatActor=*It;break;}
+    }
+    for(auto& Item:Items)if(IsValid(Item.SourceActor)){
+        Item.Home=Item.SourceActor->GetActorTransform();FVector C,E;Item.SourceActor->GetActorBounds(false,C,E);
+        Item.CenterOffset=C-Item.SourceActor->GetActorLocation();
+        auto* M=Item.SourceActor->GetStaticMeshComponent();M->SetMobility(EComponentMobility::Movable);
+        M->SetCollisionEnabled(ECollisionEnabled::NoCollision);Item.Holder=INDEX_NONE;
+    }
+    for(int32 H=0;H<HandMarkers.Num();++H)if(HandMaterial){
+        auto* MID=UMaterialInstanceDynamic::Create(HandMaterial,this);
+        MID->SetVectorParameterValue(TEXT("Tint"),H==0?FLinearColor(.04,.8,1):FLinearColor(1,.18,.5));
+        HandMarkers[H]->SetMaterial(0,MID);
+    }
+    if(bBaseCamp){
+        if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){Fuel=S->Fuel;FireColor=S->FireColor;FireColorName=S->ColorName;}
+        FireParticles->SetWorldLocation(FirePosition);FireParticles->SetTemplate(FireTemplate);
+        if(FireTintMaterial&&FireTemplate){
+            FireMID=UMaterialInstanceDynamic::Create(FireTintMaterial,this);
+            for(int32 I=0;I<FireTemplate->Emitters.Num();++I){
+                auto* Emitter=FireTemplate->Emitters[I].Get();
+                if(!Emitter||Emitter->LODLevels.IsEmpty()||!Emitter->LODLevels[0]||!Emitter->LODLevels[0]->RequiredModule)continue;
+                auto* Material=Emitter->LODLevels[0]->RequiredModule->Material.Get();
+                const FString Name=Material?Material->GetName():TEXT("None");
+                UE_LOG(LogTemp,Display,TEXT("FC_FIRE_EMITTER %d material=%s"),I,*Name);
+                if(Name.Contains(TEXT("Fire")))FireParticles->SetMaterial(I,FireMID);
+            }
+        }
+        CurrentFireScale=InitialFireScale+FireScalePerLog*FMath::Clamp(Fuel,0,MaximumFuel);
+        FireParticles->SetWorldScale3D(FVector(CurrentFireScale));
+        FireParticles->ActivateSystem();FireLight->SetWorldLocation(FirePosition+FVector(0,0,70));FireLight->SetVisibility(true);
+        for(AActor* A:OldFireLights)if(A){A->SetActorHiddenInGame(true);TArray<ULightComponent*> C;A->GetComponents(C);for(auto* L:C)L->SetVisibility(false);}
+    }
+    InitializeLakeFishing();
+    bool StartOSC=bUseOSC,StartGyroOSC=bUseGyroOSC;
+    if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){
+        if(S->bInputModeInitialized)StartOSC=S->bOSCInputEnabled;
+        if(S->bGyroModeInitialized)StartGyroOSC=S->bGyroInputEnabled;
+    }
+    bUseOSC=false;bUseGyroOSC=false;EnableOSCInput(StartOSC);EnableGyroOSCInput(StartGyroOSC);
+    Say(TEXT("Aim a hand at the chair and hold grab to sit. Open your hand after each view change."),8);
+}
+
+void AForestCampInteractionDirector::InitializePlayer()
+{
+    PC=UGameplayStatics::GetPlayerController(this,0);Player=Cast<ACharacter>(UGameplayStatics::GetPlayerPawn(this,0));
+    if(!PC||!Player)return;
+    PC->ClientSetHUD(AFCInteractionHUD::StaticClass());PC->bShowMouseCursor=false;
+    Player->GetCharacterMovement()->MaxWalkSpeed=300;
+    PC->ResetIgnoreLookInput();PC->SetIgnoreLookInput(true);bLookEnabled=false;
+    // A newly focused game window can have a queued mouse delta from cursor capture.
+    // Start each visit facing the actual spawn point before hand control takes over.
+    PC->RotationInput=FRotator::ZeroRotator;
+    if(AActor* Start=PC->StartSpot.Get()){
+        const FRotator Facing=Start->GetActorRotation();
+        PC->SetControlRotation(Facing);Player->SetActorRotation(FRotator(0,Facing.Yaw,0));
+        if(PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(0);
+    }
+    for(int32 H=0;H<2;++H){Hands[H].WorldPosition=PositionForSample(Hands[H].Sample);Hands[H].LastSampleTime=GetWorld()->GetTimeSeconds();}
+    bReady=true;
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampVisualReview"))&&bBaseCamp){ToggleSeat();Fuel=3;FireColor=FLinearColor(.02,1,.55);FireColorName=TEXT("Teal");ReviewStart=GetWorld()->GetTimeSeconds();}
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampSelfTest")))StartSelfTest();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampLakeReview")))StartLakeReview();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampLakeFishingTest")))StartLakeFishingTest();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampReturnTest")))StartReturnTest();
+}
+
+void AForestCampInteractionDirector::Tick(float Dt)
+{
+    Super::Tick(Dt);if(!bReady)InitializePlayer();if(!PC||!Player||bTravelling)return;
+    if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
+    if(bSeated)AnchorSeatedCamera();
+    UpdateHands(Dt);UpdateFire(Dt);UpdateSeatSelection(Dt);UpdateLakeFishing(Dt);UpdateTravel(Dt);
+    if(bTravelling)return;
+    const double Now=GetWorld()->GetTimeSeconds();
+    for(int32 I=0;I<Items.Num();++I)if(Items[I].ReturnAt>0&&Now>=Items[I].ReturnAt)ReturnItem(I);
+    if(Now>StatusUntil)Status.Empty();
+    if(SelfTestStage>=0)TickSelfTest();
+    if(LakeReviewStart>=0)TickLakeReview();
+    if(bLakeFishingTestRunning)TickLakeFishingTest();
+    if(bReturnTestRunning)TickReturnTest(Dt);
+    if(ReviewStart>=0){
+        const double Elapsed=Now-ReviewStart;
+        if(ReviewStage==0&&Elapsed>6){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ForestCamp/Review_Teal_Fuel3.png"),true,false);ReviewStage=1;}
+        else if(ReviewStage==1&&Elapsed>8){Fuel=0;FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");ReviewStage=2;}
+        else if(ReviewStage==2&&Elapsed>13){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ForestCamp/Review_Orange_Fuel0.png"),true,false);ReviewStage=3;}
+        else if(ReviewStage==3&&Elapsed>15)FPlatformMisc::RequestExit(false);
+    }
+}
+
+void AForestCampInteractionDirector::UpdateMouse()
+{
+    const bool Look=PC->IsInputKeyDown(EKeys::RightMouseButton);
+    if(Look!=bLookEnabled){PC->ResetIgnoreLookInput();PC->SetIgnoreLookInput(!Look);bLookEnabled=Look;}
+    if(PC->WasInputKeyJustPressed(EKeys::Tab))ActiveHand=1-ActiveHand;
+    if(PC->WasInputKeyJustPressed(EKeys::E)){
+        if(bSeated)ToggleSeat();
+        else Say(TEXT("Aim a hand at the chair, then hold grab to sit."));
+    }
+    if(PC->WasInputKeyJustPressed(EKeys::R))ResetCamp();
+    if(PC->WasInputKeyJustPressed(EKeys::F2))EnableOSCInput(!bUseOSC);
+    if(PC->WasInputKeyJustPressed(EKeys::F3)&&bEnableLakeFishing)EnableGyroOSCInput(!bUseGyroOSC);
+    if(bUseOSC)return;
+    if(PC->WasInputKeyJustPressed(EKeys::G))GripLatch[ActiveHand]=!GripLatch[ActiveHand];
+    float DX=0,DY=0;PC->GetInputMouseDelta(DX,DY);
+    FVector Sample=Hands[ActiveHand].Sample;
+    if(!Look){Sample.X=FMath::Clamp(Sample.X+DX*MouseSensitivity,.02, .98);Sample.Y=FMath::Clamp(Sample.Y-DY*MouseSensitivity,.02,.98);}
+    if(PC->WasInputKeyJustPressed(EKeys::MouseScrollUp))Sample.Z+=.035;
+    if(PC->WasInputKeyJustPressed(EKeys::MouseScrollDown))Sample.Z-=.035;
+    for(int32 H=0;H<2;++H){
+        const FVector V=H==ActiveHand?Sample:Hands[H].Sample;
+        SubmitHandSample(H,V.X,V.Y,FMath::Clamp(V.Z,0.,1.),GripLatch[H]||(H==ActiveHand&&PC->IsInputKeyDown(EKeys::LeftMouseButton)),true);
+    }
+}
+
+void AForestCampInteractionDirector::SubmitHandSample(int32 Hand,float X,float Y,float Depth,bool Closed,bool Tracked)
+{
+    SetHandSample(Hand,X,Y,Depth,Closed,Tracked,true);
+}
+
+void AForestCampInteractionDirector::SetHandSample(int32 Hand,float X,float Y,float Depth,bool Closed,bool Tracked,bool GripWasSampled)
+{
+    if(Hand<0||Hand>=2||!Hands.IsValidIndex(Hand)||!FMath::IsFinite(X)||!FMath::IsFinite(Y)||!FMath::IsFinite(Depth))return;
+    auto& H=Hands[Hand];H.Sample=FVector(FMath::Clamp(X,0.f,1.f),FMath::Clamp(Y,0.f,1.f),FMath::Clamp(Depth,0.f,1.f));
+    H.bGrip=Closed;H.bTracked=Tracked;H.LastSampleTime=GetWorld()->GetTimeSeconds();
+    // Only an explicit, tracked OPEN sample unlocks an action after a transition.
+    if(Tracked&&GripWasSampled&&!Closed)HandNeedsRelease[Hand]=false;
+    if(!Tracked){ReleaseHand(Hand,true);H.bGrip=false;PreviousGrip[Hand]=false;HandNeedsRelease[Hand]=true;}
+}
+
+bool AForestCampInteractionDirector::IsHandAwaitingRelease(int32 Hand)const
+{
+    return Hand<0||Hand>=2||!Hands.IsValidIndex(Hand)||HandNeedsRelease[Hand];
+}
+
+void AForestCampInteractionDirector::ResetHandActionGate()
+{
+    for(int32 H=0;H<2;++H){ReleaseHand(H,true);HandNeedsRelease[H]=true;PreviousGrip[H]=Hands[H].bGrip;}
+    PendingSign=INDEX_NONE;PendingSignHand=INDEX_NONE;SignTimer=0;TravelProgress=0;
+    PendingSeatHand=INDEX_NONE;SeatTimer=0;SeatProgress=0;bHoverSeat=false;
+    HoverItem=INDEX_NONE;HoverLabel.Empty();
+}
+
+float AForestCampInteractionDirector::ReachForHand(int32 Hand)const{return Hands.IsValidIndex(Hand)?FMath::Lerp(MinimumReach,MaximumReach,(float)Hands[Hand].Sample.Z):0;}
+FVector AForestCampInteractionDirector::PositionForSample(const FVector& S)const
+{
+    if(!PC||!PC->PlayerCameraManager)return FVector::ZeroVector;
+    int32 W=1280,H=720;PC->GetViewportSize(W,H);W=FMath::Max(W,1);H=FMath::Max(H,1);
+    FVector O,D;if(PC->DeprojectScreenPositionToWorld(S.X*W,S.Y*H,O,D))return PC->PlayerCameraManager->GetCameraLocation()+D*FMath::Lerp(MinimumReach,MaximumReach,(float)S.Z);
+    return PC->PlayerCameraManager->GetCameraLocation()+PC->PlayerCameraManager->GetCameraRotation().Vector()*FMath::Lerp(MinimumReach,MaximumReach,(float)S.Z);
+}
+bool AForestCampInteractionDirector::Project(const FVector& W,FVector2D& Screen)const{return PC&&PC->ProjectWorldLocationToScreen(W,Screen);}
+
+int32 AForestCampInteractionDirector::FindNearbyItem(int32 H)const
+{
+    int32 Best=INDEX_NONE;float Distance=GrabDistance;
+    for(int32 I=0;I<Items.Num();++I){const auto& Item=Items[I];if(!IsValid(Item.SourceActor)||Item.Holder!=INDEX_NONE||Item.ReturnAt>0)continue;
+        const float D=FVector::Dist(Hands[H].WorldPosition,Item.SourceActor->GetActorLocation()+Item.CenterOffset);
+        if(D<Distance){Distance=D;Best=I;}}
+    return Best;
+}
+
+void AForestCampInteractionDirector::UpdateHands(float Dt)
+{
+    const double Now=GetWorld()->GetTimeSeconds();
+    for(int32 H=0;H<2;++H){auto& Hand=Hands[H];
+        if(bUseOSC&&Now-Hand.LastSampleTime>TrackingTimeout){Hand.bTracked=false;Hand.bGrip=false;ReleaseHand(H,true);HandNeedsRelease[H]=true;}
+        const FVector Target=PositionForSample(Hand.Sample);
+        Hand.WorldPosition=FMath::VInterpTo(Hand.WorldPosition,Target,Dt,HandSmoothing);
+        HandMarkers[H]->SetWorldLocation(Hand.WorldPosition);HandMarkers[H]->SetVisibility(Hand.bTracked);
+        HandMarkers[H]->SetWorldScale3D(FVector(Hand.bGrip?.06:.04));
+        // Screen-space signs take priority over a pickup near the lagging 3D hand.
+        if(Hand.bTracked&&Hand.bGrip&&!PreviousGrip[H]&&!HandNeedsRelease[H]&&bSeated&&bBaseCamp&&FindSign(H)==INDEX_NONE)GrabItem(H,FindNearbyItem(H));
+        if(!Hand.bGrip&&PreviousGrip[H])ReleaseHand(H);
+        if(Items.IsValidIndex(Hand.HeldItem)&&Items[Hand.HeldItem].SourceActor)Items[Hand.HeldItem].SourceActor->SetActorLocation(Hand.WorldPosition-Items[Hand.HeldItem].CenterOffset);
+        PreviousGrip[H]=Hand.bGrip;
+    }
+    HoverItem=bSeated&&bBaseCamp&&Hands[ActiveHand].bTracked&&FindSign(ActiveHand)==INDEX_NONE?FindNearbyItem(ActiveHand):INDEX_NONE;
+    HoverLabel=Items.IsValidIndex(HoverItem)?Items[HoverItem].DisplayName:TEXT("");
+    if(bShowInteractionDebug&&Items.IsValidIndex(HoverItem)){FVector C,E;Items[HoverItem].SourceActor->GetActorBounds(false,C,E);DrawDebugBox(GetWorld(),C,E+FVector(3),FColor::Cyan,false,0,0,1);}
+    if(bShowInteractionDebug&&bSeated&&bBaseCamp&&(Hands[0].HeldItem!=INDEX_NONE||Hands[1].HeldItem!=INDEX_NONE))DrawDebugCircle(GetWorld(),FirePosition+FVector(0,0,28),FireDropRadius,48,FColor(255,190,65),false,0,0,1,FVector::ForwardVector,FVector::RightVector,false);
+}
+
+bool AForestCampInteractionDirector::IsHandOverSeat(int32 H)const
+{
+    if(!PC||!Player||!IsValid(SeatActor)||!Hands.IsValidIndex(H))return false;
+    if(FVector::DistSquaredXY(Player->GetActorLocation(),SeatEye)>FMath::Square(SeatReach))return false;
+    FVector C,E;SeatActor->GetActorBounds(false,C,E);FVector2D Center;
+    if(!Project(C,Center))return false;
+    int32 W=1,VH=1;PC->GetViewportSize(W,VH);
+    FVector2D HalfSize(36,36);
+    for(int32 Corner=0;Corner<8;++Corner){
+        const FVector P=C+E*FVector((Corner&1)?1:-1,(Corner&2)?1:-1,(Corner&4)?1:-1);
+        FVector2D Screen;if(Project(P,Screen)){
+            HalfSize.X=FMath::Max(HalfSize.X,FMath::Abs(Screen.X-Center.X));
+            HalfSize.Y=FMath::Max(HalfSize.Y,FMath::Abs(Screen.Y-Center.Y));
+        }
+    }
+    HalfSize.X=FMath::Min(HalfSize.X+8,W*.15);HalfSize.Y=FMath::Min(HalfSize.Y+8,VH*.22);
+    const FVector2D Cursor(Hands[H].Sample.X*W,Hands[H].Sample.Y*VH);
+    return FMath::Abs(Cursor.X-Center.X)<=HalfSize.X&&FMath::Abs(Cursor.Y-Center.Y)<=HalfSize.Y;
+}
+
+void AForestCampInteractionDirector::UpdateSeatSelection(float Dt)
+{
+    bHoverSeat=false;
+    if(bSeated||bTravelling||(!bBaseCamp&&!bEnableSeatOutsideBaseCamp)){
+        SeatProgress=0;SeatTimer=0;PendingSeatHand=INDEX_NONE;return;
+    }
+    int32 Candidate=INDEX_NONE;bool Closed=false;
+    for(int32 H=0;H<2;++H)if(Hands[H].bTracked&&Hands[H].HeldItem==INDEX_NONE&&IsHandOverSeat(H)){
+        Candidate=H;Closed=Hands[H].bGrip&&!HandNeedsRelease[H];if(Closed)break;
+    }
+    if(Candidate!=INDEX_NONE){
+        bHoverSeat=true;
+        HoverLabel=HandNeedsRelease[Candidate]?TEXT("CHAIR | open your hand first"):TEXT("CHAIR | hold grab to sit");
+        if(bShowInteractionDebug){FVector C,E;SeatActor->GetActorBounds(false,C,E);DrawDebugBox(GetWorld(),C,E+FVector(3),FColor::Cyan,false,0,0,1.5f);}
+    }
+    if(Candidate!=PendingSeatHand||!Closed){SeatTimer=0;PendingSeatHand=Candidate;}
+    if(Candidate!=INDEX_NONE&&Closed)SeatTimer+=Dt;
+    SeatProgress=FMath::Clamp(SeatTimer/FMath::Max(.2f,SeatHoldSeconds),0.f,1.f);
+    if(SeatProgress>=1)ToggleSeat();
+}
+
+bool AForestCampInteractionDirector::GrabItem(int32 H,int32 I)
+{
+    if(!bSeated||!bBaseCamp||bTravelling||IsHandAwaitingRelease(H)||!Items.IsValidIndex(I)||Hands[H].HeldItem!=INDEX_NONE)return false;
+    auto& Item=Items[I];if(!IsValid(Item.SourceActor)||Item.Holder!=INDEX_NONE||Item.ReturnAt>0)return false;
+    Item.Holder=H;Hands[H].HeldItem=I;Say(Item.DisplayName+TEXT(" grabbed. Move over the campfire and release."));return true;
+}
+
+void AForestCampInteractionDirector::ReleaseHand(int32 H,bool Cancel)
+{
+    if(!Hands.IsValidIndex(H))return;int32 I=Hands[H].HeldItem;if(!Items.IsValidIndex(I))return;
+    Hands[H].HeldItem=INDEX_NONE;Items[I].Holder=INDEX_NONE;
+    const FVector P=Hands[H].WorldPosition;
+    if(!Cancel&&bSeated&&bBaseCamp&&!bTravelling&&FVector::DistSquaredXY(P,FirePosition)<FMath::Square(FireDropRadius)&&P.Z>FirePosition.Z-45&&P.Z<FirePosition.Z+180)Consume(I);
+    else {ReturnItem(I);Say(Cancel?TEXT("Tracking interrupted: object returned safely."):TEXT("Outside fire: object returned to its table."));}
+}
+
+void AForestCampInteractionDirector::Consume(int32 I)
+{
+    auto& Item=Items[I];
+    if(Item.Kind==EFCItemKind::Firewood){Fuel=FMath::Min(Fuel+1,MaximumFuel);Say(FString::Printf(TEXT("Firewood added | fuel %d / %d"),Fuel,MaximumFuel));}
+    else {
+        if(Item.Kind==EFCItemKind::TealPowder){FireColor=FLinearColor(.02,1,.55);FireColorName=TEXT("Teal");}
+        if(Item.Kind==EFCItemKind::RosePowder){FireColor=FLinearColor(1,.035,.2);FireColorName=TEXT("Rose");}
+        if(Item.Kind==EFCItemKind::VioletPowder){FireColor=FLinearColor(.38,.035,1);FireColorName=TEXT("Violet");}
+        Say(FireColorName+TEXT(" powder added | flame color changed"));
+    }
+    if(Item.SourceActor)Item.SourceActor->SetActorHiddenInGame(true);
+    Item.ReturnAt=GetWorld()->GetTimeSeconds()+.8;SaveFireState();
+}
+void AForestCampInteractionDirector::ReturnItem(int32 I)
+{
+    if(!Items.IsValidIndex(I))return;auto& Item=Items[I];if(Item.SourceActor){Item.SourceActor->SetActorTransform(Item.Home);Item.SourceActor->SetActorHiddenInGame(false);}Item.ReturnAt=0;Item.Holder=INDEX_NONE;
+}
+void AForestCampInteractionDirector::SaveFireState(){if(bBaseCamp)if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){S->Fuel=Fuel;S->FireColor=FireColor;S->ColorName=FireColorName;}}
+void AForestCampInteractionDirector::UpdateFire(float Dt)
+{
+    if(!bBaseCamp)return;
+    const float TargetScale=InitialFireScale+FireScalePerLog*FMath::Clamp(Fuel,0,MaximumFuel);
+    CurrentFireScale=FMath::FInterpTo(CurrentFireScale,TargetScale,Dt,3);
+    FireParticles->SetWorldScale3D(FVector(CurrentFireScale,CurrentFireScale,CurrentFireScale));
+    if(FireMID)FireMID->SetVectorParameterValue(TEXT("FireTint"),FireColor);
+    FireLight->SetLightColor(FireColor);FireLight->SetIntensity((BaseFireLumens+Fuel*LumensPerFirewood)*(1+.06f*FMath::Sin(GetWorld()->GetTimeSeconds()*11)));
+}
+void AForestCampInteractionDirector::ToggleSeat()
+{
+    if(!Player||!PC||bTravelling||(!bBaseCamp&&!bEnableSeatOutsideBaseCamp))return;
+    if(bSeated&&bEnableLakeFishing&&!bBaseCamp){StopLakeFishing();return;}
+    if(!bSeated&&FVector::DistSquaredXY(Player->GetActorLocation(),SeatEye)>FMath::Square(SeatReach)){Say(TEXT("Move closer to the chair, then aim a hand and hold grab."));return;}
+    ResetHandActionGate();
+    if(!bSeated){
+        if(auto* Camera=Player->FindComponentByClass<UCameraComponent>()){StandingFieldOfView=Camera->FieldOfView;Camera->SetFieldOfView(FMath::Clamp(SeatFieldOfView,60.f,110.f));}
+        bSeated=true;Player->GetCharacterMovement()->StopMovementImmediately();Player->GetCharacterMovement()->DisableMovement();
+        Player->SetActorEnableCollision(false);PC->SetControlRotation(SeatFacing);AnchorSeatedCamera();Say(TEXT("Seated. Open your hand before grabbing or choosing a sign. E: stand."),5);
+        if(bEnableLakeFishing&&!bBaseCamp)BeginLakeFishing();
+    }else{
+        if(auto* Camera=Player->FindComponentByClass<UCameraComponent>())Camera->SetFieldOfView(StandingFieldOfView);
+        FVector P=StandPoint;FHitResult Hit;FCollisionQueryParams Q;Q.AddIgnoredActor(Player);
+        if(GetWorld()->LineTraceSingleByChannel(Hit,P+FVector(0,0,1000),P-FVector(0,0,1000),ECC_Visibility,Q))P.Z=Hit.ImpactPoint.Z+Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+8;
+        Player->SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);Player->SetActorEnableCollision(true);
+        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);bSeated=false;Say(TEXT("Standing. Open your hand, then choose the chair to sit again."));
+    }
+}
+void AForestCampInteractionDirector::AnchorSeatedCamera()
+{
+    if(!Player||!PC)return;
+    Player->SetActorRotation(FRotator(0,PC->GetControlRotation().Yaw,0));
+    if(auto* Cam=Player->FindComponentByClass<UCameraComponent>()){
+        const FVector Offset=Cam->GetComponentLocation()-Player->GetActorLocation();
+        Player->SetActorLocation(SeatEye-Offset,false,nullptr,ETeleportType::TeleportPhysics);
+    }
+    if(PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(0);
+}
+void AForestCampInteractionDirector::ResetCamp()
+{
+    if(bEnableLakeFishing&&!bBaseCamp){StopLakeFishing();return;}
+    ResetHandActionGate();
+    for(int32 I=0;I<Items.Num();++I)ReturnItem(I);
+    if(bBaseCamp){Fuel=0;FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");SaveFireState();}
+    Say(bBaseCamp?TEXT("Objects and fire reset. Open your hand to continue."):TEXT("Objects reset. Open your hand to continue."));
+}
+bool AForestCampInteractionDirector::CanTravelTo(FName LevelName)const
+{
+    if(bTravelling||LevelName.IsNone())return false;
+    if(bEnableLakeFishing&&!bBaseCamp){
+        if(LevelName!=FName(TEXT("L_BaseCamp"))||HeldFishHand!=INDEX_NONE)return false;
+        if(LakeFishingState==ELakeFishingState::EntryView)return !bSeated;
+        return bSeated&&(LakeFishingState==ELakeFishingState::FishingWait||LakeFishingState==ELakeFishingState::BiteAlert);
+    }
+    // BaseCamp and Hill retain their seated-only sign interaction.
+    return bSeated;
+}
+
+int32 AForestCampInteractionDirector::FindSign(int32 H,bool RequireEligible)const
+{
+    if(!PC||!PC->PlayerCameraManager||!Hands.IsValidIndex(H))return INDEX_NONE;
+    int32 W=1,VH=1;PC->GetViewportSize(W,VH);const FVector2D Cursor(Hands[H].Sample.X*W,Hands[H].Sample.Y*VH);
+    const float MinimumHitRadius=FMath::Max(34.f,W*.022f);
+    float Best=TNumericLimits<float>::Max();int32 Index=INDEX_NONE;
+    for(int32 I=0;I<TravelSigns.Num();++I){
+        AActor* Sign=TravelSigns[I].SignActor;
+        if(!IsValid(Sign)||Sign->IsHidden()||(RequireEligible&&!CanTravelTo(TravelSigns[I].LevelName)))continue;
+        FVector C,E;Sign->GetActorBounds(false,C,E);FVector2D S;
+        if(FVector::Dist(C,PC->PlayerCameraManager->GetCameraLocation())>2200||!Project(C,S))continue;
+        const float Distance=FVector2D::Distance(S,Cursor);
+        // All destinations use their visible arrow, independent of hand depth.
+        // Retain the small center target for signs that project very small at a distance.
+        FVector4 Rect;
+        const bool OverArrow=ProjectLakeBounds(C,E,Rect)&&IsHandInLakeRect(H,Rect);
+        if(!OverArrow&&Distance>=MinimumHitRadius)continue;
+        if(Distance<Best){Best=Distance;Index=I;}
+    }
+    return Index;
+}
+
+bool AForestCampInteractionDirector::IsLakeReturnHoldActive()const
+{
+    if(!bEnableLakeFishing||bBaseCamp||!bSeated||!CanTravelTo(TEXT("L_BaseCamp")))return false;
+    for(int32 H=0;H<Hands.Num();++H){
+        if(!Hands[H].bTracked||!Hands[H].bGrip||Hands[H].HeldItem!=INDEX_NONE||IsHandAwaitingRelease(H))continue;
+        const int32 Sign=FindSign(H);
+        if(TravelSigns.IsValidIndex(Sign)&&TravelSigns[Sign].LevelName==FName(TEXT("L_BaseCamp")))return true;
+    }
+    return false;
+}
+
+void AForestCampInteractionDirector::UpdateTravel(float Dt)
+{
+    auto ExplainBlockedSign=[&](){
+        if(bTravelling||bHoverSeat)return;
+        for(int32 Pass=0;Pass<2;++Pass){
+            const int32 H=Pass==0?ActiveHand:1-ActiveHand;
+            if(!Hands[H].bTracked)continue;
+            const int32 S=FindSign(H,false);if(!TravelSigns.IsValidIndex(S))continue;
+            const FString Name=TravelSigns[S].DisplayName;
+            if(!bSeated&&(bBaseCamp||!bEnableLakeFishing))HoverLabel=Name+TEXT(" | sit on the chair first");
+            else if(Hands[H].HeldItem!=INDEX_NONE||HeldFishHand==H)HoverLabel=Name+TEXT(" | use an empty hand");
+            else if(!CanTravelTo(TravelSigns[S].LevelName))HoverLabel=Name+TEXT(" | finish fishing or choose STOP FISHING first");
+            else if(IsHandAwaitingRelease(H))HoverLabel=Name+TEXT(" | open your hand first");
+            return;
+        }
+    };
+    bool AnyEligible=false;
+    for(const auto& Sign:TravelSigns)if(IsValid(Sign.SignActor)&&CanTravelTo(Sign.LevelName)){AnyEligible=true;break;}
+    if(!AnyEligible){PendingSign=INDEX_NONE;PendingSignHand=INDEX_NONE;SignTimer=0;TravelProgress=0;ExplainBlockedSign();return;}
+    int32 Candidate=INDEX_NONE,CandidateHand=INDEX_NONE;bool Closed=false;
+    for(int32 H=0;H<2;++H)if(Hands[H].bTracked&&Hands[H].HeldItem==INDEX_NONE){
+        const int32 S=FindSign(H);if(S!=INDEX_NONE){Candidate=S;CandidateHand=H;Closed=Hands[H].bGrip&&!HandNeedsRelease[H];if(Closed)break;}
+    }
+    if(Candidate!=INDEX_NONE){
+        HoverLabel=TravelSigns[Candidate].DisplayName+(HandNeedsRelease[CandidateHand]?TEXT(" | open your hand first"):TEXT(" | hold grab to travel"));
+        if(bShowInteractionDebug){FVector C,E;TravelSigns[Candidate].SignActor->GetActorBounds(false,C,E);DrawDebugBox(GetWorld(),C,E+FVector(3),FColor::Cyan,false,0,0,1.5f);}
+    }else ExplainBlockedSign();
+    if(Candidate!=PendingSign||CandidateHand!=PendingSignHand||!Closed){SignTimer=0;PendingSign=Candidate;PendingSignHand=CandidateHand;}
+    if(Candidate!=INDEX_NONE&&Closed)SignTimer+=Dt;
+    TravelProgress=FMath::Clamp(SignTimer/FMath::Max(.2f,SignHoldSeconds),0.f,1.f);
+    if(TravelProgress>=1)TravelTo(TravelSigns[Candidate].LevelName);
+}
+void AForestCampInteractionDirector::TravelTo(FName LevelName)
+{
+    if(!CanTravelTo(LevelName))return;
+    if(bEnableLakeFishing&&!bBaseCamp)CleanupLakeFishing();
+    bTravelling=true;SaveFireState();ResetHandActionGate();
+    if(OSCServer)OSCServer->Stop();
+    UGameplayStatics::OpenLevel(this,LevelName);
+}
+void AForestCampInteractionDirector::ReturnToBaseCamp(){TravelTo(TEXT("L_BaseCamp"));}
+void AForestCampInteractionDirector::Say(const FString& S,float Seconds){Status=S;StatusUntil=GetWorld()->GetTimeSeconds()+Seconds;}
+
+void AForestCampInteractionDirector::EnableOSCInput(bool Enabled)
+{
+    if(bReady&&bEnableLakeFishing&&!bBaseCamp)StopLakeFishing();
+    ResetHandActionGate();
+    bUseOSC=Enabled;
+    if(!UpdateOSCListener())bUseOSC=false;
+    if(Enabled){
+        if(!bUseOSC)Say(TEXT("OSC could not listen. Mouse mode remains active."),6);
+        else {for(auto& H:Hands)H.bTracked=false;Say(TEXT("OSC mode: waiting for hand packets. F2 returns to mouse."),6);}
+    }else{for(auto& H:Hands)H.bTracked=true;Say(TEXT("Mouse hand input enabled."));}
+    if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){S->bInputModeInitialized=true;S->bOSCInputEnabled=bUseOSC;}
+}
+void AForestCampInteractionDirector::OnOSC(const FOSCMessage& M,const FString& IP,uint16 Port)
+{
+    const FString Address=M.GetAddress().GetFullPath();
+    auto Number=[&M](int32 Index,float& V){int32 IV;bool BV;if(UOSCManager::GetFloat(M,Index,V))return true;if(UOSCManager::GetInt32(M,Index,IV)){V=IV;return true;}if(UOSCManager::GetBool(M,Index,BV)){V=BV?1:0;return true;}return false;};
+    if(Address==RodOSCAddress){
+        if(!bUseGyroOSC)return;
+        float Pitch,Roll,Yaw,Tracked=1;
+        if(!Number(0,Pitch)||!Number(1,Roll)||!Number(2,Yaw)){SubmitRodSample(0,0,0,false);return;}
+        Number(3,Tracked);SubmitRodSample(Pitch,Roll,Yaw,Tracked>=.5f);return;
+    }
+    if(!bUseOSC)return;
+    int32 H=INDEX_NONE;FString Base;
+    for(int32 I=0;I<2;++I){const FString B=I==0?LeftOSCAddress:RightOSCAddress;if(Address==B||Address.StartsWith(B+TEXT("/"))){H=I;Base=B;break;}}
+    if(H==INDEX_NONE)return;
+    FVector V=Hands[H].Sample;bool Grip=Hands[H].bGrip,Tracked=true,GripWasSampled=false;float X,Y,Z,G,T;
+    if(Address==Base||Address==Base+TEXT("/position")){
+        if(!Number(0,X)||!Number(1,Y)||!Number(2,Z))return;
+        const FVector Raw(X,Y,Z);for(int32 A=0;A<3;++A){const double Range=InputMaximum[A]-InputMinimum[A];V[A]=FMath::Abs(Range)>KINDA_SMALL_NUMBER?(Raw[A]-InputMinimum[A])/Range:Raw[A];}
+        if(bMirrorX)V.X=1-V.X;if(bInvertY)V.Y=1-V.Y;
+        if(Number(3,G)){Grip=G>=.5f;GripWasSampled=true;}if(Number(4,T))Tracked=T>=.5f;
+    }else if(Address==Base+TEXT("/grip")){if(!Number(0,G))return;Grip=G>=.5f;GripWasSampled=true;}
+    else if(Address==Base+TEXT("/tracked")){if(!Number(0,T))return;Tracked=T>=.5f;}
+    else return;
+    SetHandSample(H,V.X,V.Y,V.Z,Grip,Tracked,GripWasSampled);
+}
+void AForestCampInteractionDirector::EndPlay(const EEndPlayReason::Type Reason)
+{
+    if(bEnableLakeFishing&&!bBaseCamp)CleanupLakeFishing();
+    if(OSCServer)OSCServer->Stop();if(PC)PC->ResetIgnoreLookInput();Super::EndPlay(Reason);
+}
