@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "reason": "300-frame Sky capture finalized; analyze the CSV for rendered metrics.",
+  "mode": "profile",
+  "map": "L_Hill",
+  "keep_world": true,
+  "world_rendering_disabled_during_sky": false,
+  "world_rendering_disabled_after_cleanup": false,
+  "clock_modified_by_harness": false,
+  "wall_seconds": 8.441389497369528,
+  "sky_seconds": 8.425763580948114,
+  "screenshots": [],
+  "final_clock_hour": 22.00124480107644,
+  "clock_duration_seconds": 28800,
+  "clock_preview_mode": false,
+  "csv_file": "<PROJECT_ROOT>/Unreal/ForestCamp_UE54/Saved/ForestCamp/Profiling/SkyProfile_KeepWorld_7659B15CAC4718B18CBD06AE36CCF9D0.csv",
+  "requested_capture_frames": 300,
+  "maximum_observed_capture_frame": 300
+}

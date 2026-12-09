@@ -1,0 +1,26 @@
+{
+  "apply": true,
+  "saved": true,
+  "errors": [],
+  "travel_before": [
+    {
+      "actor": "/Game/Maps/L_BaseCamp.L_BaseCamp:PersistentLevel.StaticMeshActor_726",
+      "level": "L_Lake",
+      "display": "Lake"
+    },
+    {
+      "actor": "/Game/Maps/L_BaseCamp.L_BaseCamp:PersistentLevel.StaticMeshActor_729",
+      "level": "L_Hill_Test",
+      "display": "Hill test"
+    }
+  ],
+  "planned_target": "/Game/Maps/L_BaseCamp.L_BaseCamp:PersistentLevel.BP_CampInteraction_C_0",
+  "planned_change": {
+    "travel_index": 1,
+    "level_name": "L_Hill",
+    "display_name": "Hill"
+  },
+  "protected_changes": [],
+  "preserved_scene_actors": 1510,
+  "status": "PASS_APPLIED"
+}

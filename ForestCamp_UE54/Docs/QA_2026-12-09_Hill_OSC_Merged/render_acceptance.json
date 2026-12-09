@@ -1,0 +1,28 @@
+[
+  {
+    "command": [
+      "run_hill_qa.py",
+      "hill",
+      "--render"
+    ],
+    "passed": true
+  },
+  {
+    "command": [
+      "run_sky_review.py",
+      "review",
+      "--width",
+      "1280",
+      "--height",
+      "800"
+    ],
+    "passed": true
+  },
+  {
+    "command": [
+      "run_sky_review.py",
+      "profile"
+    ],
+    "passed": true
+  }
+]

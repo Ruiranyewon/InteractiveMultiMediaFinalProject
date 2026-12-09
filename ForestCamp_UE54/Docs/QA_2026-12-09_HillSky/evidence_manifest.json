@@ -1,0 +1,80 @@
+{
+  "scope": "Canonical Hill sky revision before separate OSC branch integration",
+  "transformations": [
+    "Absolute project-root paths replaced with <PROJECT_ROOT>.",
+    "Derived observed_mean_fps omitted from documentation copies; frame time and draw-call measurements retained.",
+    "Raw logs and command lines excluded."
+  ],
+  "sources": [
+    {
+      "source_relative_to_hill_sky_task": "qa/hill_selftest.json",
+      "source_sha256": "42d0a0c22c9ed3951a5c73562469cf7b26cce77d5d511d68eea8aacb8aaa254c",
+      "document_copy": "hill_selftest.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/interaction_selftest.json",
+      "source_sha256": "efeb2818c706eda17777eb2534c8b3bb59dddf6a2d6df8b816d51baa408596d9",
+      "document_copy": "interaction_selftest.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/night_clock_selftest.json",
+      "source_sha256": "200f4f0aea245c422343812e97ec0d1272760dec702f939530f0e5c35119cb7a",
+      "document_copy": "night_clock_selftest.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/lake_fishing_selftest.json",
+      "source_sha256": "18aab2523c3721d1a5be6805fb4bcd558f529193fd9351531deb700c5074441c",
+      "document_copy": "lake_fishing_selftest.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/return_selftest.json",
+      "source_sha256": "e230e437b7fdaeb2907e2275a35a9271a13edde0dd8d659c71bb2da15bca3e7e",
+      "document_copy": "return_selftest.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "content_integrity.json",
+      "source_sha256": "d48c1913eff4ababb2e283ca2e0efb3d3fbf430920de9a7dd9bbc382adbffcb2",
+      "document_copy": "content_integrity.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "final_build_verification.json",
+      "source_sha256": "282ce5e69f2689427acb0ac00d31b7118383385552b5ac5cd9926014578d1211",
+      "document_copy": "final_build_verification.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/performance/keep_world_metrics.json",
+      "source_sha256": "73dfe9260b9ff169dd9a70f1dd56d73098213a79af57b31bbc3ed4159160af07",
+      "document_copy": "performance__keep_world_metrics.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/performance/suppressed_metrics.json",
+      "source_sha256": "44a06b8b88e9d6caed6b74949c1298983ec06fd951530398c4dd1ffffcfb1177",
+      "document_copy": "performance__suppressed_metrics.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/performance/keep_world.json",
+      "source_sha256": "d85a6d91ab8df2710402a9045c1455cec723ceca41757e7fe722fb9f769bb8f6",
+      "document_copy": "performance__keep_world.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/performance/suppressed.json",
+      "source_sha256": "45a64ce585e937dbf926da33eb6cf38b64bed0b208e8da9c887645f58af9e8f7",
+      "document_copy": "performance__suppressed.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/review_1280x720/review.json",
+      "source_sha256": "ffffe70c5afc08eb6bfb6f2d172fded59e6d6a263dd01d6259c6debff1ab6ff5",
+      "document_copy": "review_1280x720__review.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/review_640x480/review.json",
+      "source_sha256": "21263ba74405d35c062b8430cd420766de9f5562d5a70575f85bfb28b84226a1",
+      "document_copy": "review_640x480__review.json"
+    },
+    {
+      "source_relative_to_hill_sky_task": "qa/review_1280x800/review.json",
+      "source_sha256": "a37c27f11d77642c254c15a1968326cc6c8b11441fc0d9650f94bc8ccffbd807",
+      "document_copy": "review_1280x800__review.json"
+    }
+  ]
+}

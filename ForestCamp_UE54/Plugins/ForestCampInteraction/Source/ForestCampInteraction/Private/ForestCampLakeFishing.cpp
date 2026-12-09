@@ -71,7 +71,7 @@ void AForestCampInteractionDirector::InitializeLakeFishing()
 
 bool AForestCampInteractionDirector::UpdateOSCListener()
 {
-    if(!bUseOSC&&!bUseGyroOSC){if(OSCServer)OSCServer->Stop();return true;}
+    if(!bUseOSC&&!bUseGyroOSC&&!bReceiveConstellationsOSC){if(OSCServer)OSCServer->Stop();return true;}
     if(!OSCServer){
         OSCServer=UOSCManager::CreateOSCServer(OSCListenAddress,OSCPort,false,false,TEXT("ForestCampHands"),this);
         if(OSCServer)OSCServer->OnOscMessageReceivedNative.AddUObject(this,&AForestCampInteractionDirector::OnOSC);

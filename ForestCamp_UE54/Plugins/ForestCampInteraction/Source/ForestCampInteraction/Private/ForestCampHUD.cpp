@@ -1,5 +1,6 @@
 #include "ForestCampInteraction.h"
 #include "ForestCampNight.h"
+#include "ForestCampConstellations.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -13,16 +14,23 @@ void AFCInteractionHUD::DrawHUD()
     for(TActorIterator<AForestCampInteractionDirector> It(GetWorld());It;++It){D=*It;break;}
     if(!D)return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const float S=FMath::Clamp(W/1600.f,.72f,1.25f);
+    float S=FMath::Clamp(W/1600.f,.72f,1.25f);
     auto Text=[&](const FString& T,float X,float Y,FLinearColor C=FLinearColor::White,float Scale=1.f){DrawText(T,C,X,Y,GEngine->GetMediumFont(),S*Scale,false);};
     const bool IsLake=!D->bBaseCamp&&D->bEnableLakeFishing;
-    const float PanelX=18.f;
-    DrawRect(FLinearColor(.015,.025,.025,.87),PanelX,18,610*S,140*S);
-    Text(D->bUseOSC?TEXT("FOREST CAMP  /  OSC HAND INPUT"):TEXT("FOREST CAMP  /  MOUSE HAND TEST"),PanelX+12,28,FLinearColor(.8,1,.9),1.1);
+    const bool IsHill=!D->bBaseCamp&&D->bEnableHillExperience;
+    const bool IsHillSky=IsHill&&D->HillView==EFCHillView::Sky;
+    if(IsHillSky)S=FMath::Clamp(W/1600.f,.30f,1.25f);
+    if(IsHillSky){
+        const auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>();
+        DrawHillConstellationSky(this,Canvas,GetGameInstance()->GetSubsystem<UFCHillConstellations>(),Clock&&Clock->bStarted?Clock->GetVirtualHour():22.0,D->HillPolarisScreenPosition,D->HillReturnScreenRect);
+    }
+    const float PanelX=IsHillSky?FMath::Max(18.f,W-18.f-610*S):18.f;
+    DrawRect(FLinearColor(.015,.025,.025,IsHillSky?.64f:.87f),PanelX,18,610*S,140*S);
+    Text((IsHillSky?FString(TEXT("HILL SKY  /  ")):FString(TEXT("FOREST CAMP  /  ")))+(D->bUseOSC?TEXT("OSC HAND INPUT"):TEXT("MOUSE HAND TEST")),PanelX+12,IsHillSky?18+10*S:28,FLinearColor(.8,1,.9),1.1);
     for(int32 I=0;I<D->Hands.Num();++I){const auto& V=D->Hands[I];FLinearColor C=I==0?FLinearColor(.1,.85,1):FLinearColor(1,.25,.6);
-        Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,(65+I*48)*S,C);
+        Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,IsHillSky?18+(47+I*48)*S:(65+I*48)*S,C);
         const FString HandHint=D->IsHandAwaitingRelease(I)?TEXT("Open hand to continue"):(IsLake&&D->HeldFishHand==I?TEXT("Holding: freshwater fish"):(D->Items.IsValidIndex(V.HeldItem)?TEXT("Holding: ")+D->Items[V.HeldItem].DisplayName:TEXT("Holding: --")));
-        Text(HandHint,PanelX+29,(87+I*48)*S,C,.82);
+        Text(HandHint,PanelX+29,IsHillSky?18+(69+I*48)*S:(87+I*48)*S,C,.82);
     }
     if(D->bBaseCamp){DrawRect(FLinearColor(.015,.025,.025,.87),W-260*S,18,242*S,104*S);
         Text(TEXT("CAMPFIRE"),W-246*S,28,FLinearColor(1,.85,.5));
@@ -144,24 +152,62 @@ void AFCInteractionHUD::DrawHUD()
             }
         }
     }
+    if(IsHill){
+        const FString ViewName=D->HillView==EFCHillView::Entry?TEXT("ENTRY"):D->HillView==EFCHillView::Deck?TEXT("DECK"):TEXT("SKY");
+        const float Y=18+140*S+12;
+        if(!IsHillSky){
+            DrawRect(FLinearColor(.012,.025,.05,.88),PanelX,Y,440*S,65*S);
+            Text(TEXT("HILL / ")+ViewName+(D->bHillTransitioning?TEXT(" / MOVING"):TEXT("")),PanelX+12,Y+10,FLinearColor(.7,.86,1),1.05);
+            Text(D->bHillTransitioning?TEXT("Open your hand after the view settles."):TEXT("Aim at a target and hold grab to choose."),PanelX+12,Y+36*S,FLinearColor(.88,.93,1),.82);
+        }
+        if(!D->bHillTransitioning&&D->HillView!=EFCHillView::Sky){
+            auto TargetLabel=[&](AActor* Actor,const TCHAR* Label){FVector4 R;if(!D->GetHillTargetScreenRect(Actor,R))return;
+                const float X=(R.X+R.Z)*.5f*W,T=R.Y*H;Text(Label,FMath::Clamp(X-45*S,8.f,W-140*S),FMath::Max(Y+70*S,T-24*S),FLinearColor(.9,.94,1),.9);};
+            if(D->HillView==EFCHillView::Entry)TargetLabel(D->HillDeckTarget,TEXT("DECK"));
+            else {TargetLabel(D->HillTelescopeTarget,TEXT("TELESCOPE"));TargetLabel(D->HillStairsTarget,TEXT("STAIRS / ENTRY"));}
+        }
+        if(D->HillView==EFCHillView::Sky){
+            const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y0=R.Y*H,RW=(R.Z-R.X)*W,RH=(R.W-R.Y)*H;
+            // An irregular six-star asterism, kept in screen space independently of celestial rotation.
+            const float GW=FMath::Min(RW,RH*1.75f),GH=GW*.55f,GX=X+(RW-GW)*.5f;
+            const FVector2D Shape[]={FVector2D(.13,.50),FVector2D(.40,.04),FVector2D(.38,.96),FVector2D(.47,.48),FVector2D(.70,.40),FVector2D(.90,.25)};
+            FVector2D P[6];for(int32 I=0;I<6;++I)P[I]=FVector2D(GX+Shape[I].X*GW,Y0+Shape[I].Y*GH);
+            bool Hover=false;for(const auto& Hand:D->Hands)if(Hand.bTracked&&Hand.Sample.X>=R.X&&Hand.Sample.X<=R.Z&&Hand.Sample.Y>=R.Y&&Hand.Sample.Y<=R.W)Hover=true;
+            const FLinearColor C=Hover?FLinearColor(1,.36,.42,.94):FLinearColor(1,.17,.24,.78);
+            auto Segment=[&](int32 A,int32 B){DrawHillSkyConnection(Canvas,P[A],P[B],4*S,FLinearColor(C.R,C.G,C.B,.07f));DrawHillSkyConnection(Canvas,P[A],P[B],.9f*S,FLinearColor(C.R,C.G,C.B,.38f));};
+            Segment(0,1);Segment(0,2);Segment(0,3);Segment(3,4);Segment(4,5);
+            for(int32 I=0;I<6;++I)DrawHillSkyStar(Canvas,P[I],(I==0?2.7f:1.9f)*S,C);
+            Text(TEXT("BACK TO DECK"),X+RW*.04f,Y0+GH+4*S,FLinearColor(1,.47,.53,.82),.78);
+        }
+    }
     const FString Controls=TEXT("TAB hand  |  Mouse X/Y  |  Wheel depth  |  LMB hold / release  |  G latch grip");
-    DrawRect(FLinearColor(.015,.025,.025,.88),W*.12,H-95*S,W*.76,83*S);
-    Text(Controls,W*.14,H-86*S,FLinearColor(.9,.96,.95),.9);
-    Text(IsLake?TEXT("Arrows: rod pitch / roll | Z/X: yaw | HOME: zero | RMB: look | E: stand | F2/F3: hand/rod OSC"):TEXT("WASD walk | Hold RMB: look | Hold grab on CHAIR: sit | E: stand | R reset | F2 mouse / OSC"),W*.14,H-61*S,FLinearColor(.7,.8,.78),.82);
+    if(!IsHillSky){
+        DrawRect(FLinearColor(.015,.025,.025,.88),W*.12,H-95*S,W*.76,83*S);
+        Text(Controls,W*.14,H-86*S,FLinearColor(.9,.96,.95),.9);
+        Text(IsHill?TEXT("Hold grab: DECK / TELESCOPE / RETURN | F2: hand OSC | E: Hill entry"):IsLake?TEXT("Arrows: rod pitch / roll | Z/X: yaw | HOME: zero | RMB: look | E: stand | F2/F3: hand/rod OSC"):TEXT("WASD walk | Hold RMB: look | Hold grab on CHAIR: sit | E: stand | R reset | F2 mouse / OSC"),W*.14,H-61*S,FLinearColor(.7,.8,.78),.82);
+    }else{
+        DrawRect(FLinearColor(.008,.015,.034,.65),W*.12,H-62*S,W*.76,50*S);
+        Text(TEXT("TAB hand | Mouse X/Y | Wheel depth | LMB hold/release | G latch | F2 OSC | E entry"),W*.14,H-54*S,FLinearColor(.7,.78,.88),.82);
+    }
     FString Hint=D->HoverLabel.IsEmpty()?D->Status:D->HoverLabel;
+    if(IsHill&&D->HoverLabel.IsEmpty())Hint=D->HillHint;
     if(IsLake&&D->bSeated&&D->HoverLabel.IsEmpty())Hint=TEXT("Rod posture chooses release or storage. Use STOP FISHING to return to the Lake entry.");
     if(Hint.IsEmpty()){
         if(!D->bSeated)Hint=IsLake?TEXT("Hold grab on the CHAIR to fish, or the BASE sign to return."):TEXT("Move near the chair, aim a hand at it, then hold grab to sit.");
         else Hint=D->bBaseCamp?TEXT("Grab firewood / powder, or hold grab on a sign to travel."):TEXT("Aim an empty hand at the return sign and hold grab to travel.");
     }
-    Text(Hint,W*.14,H-36*S,FLinearColor(1,.86,.45),.9);
+    Text(Hint,W*.14,H-(IsHillSky?31:36)*S,FLinearColor(1,.86,.45),IsHillSky?.82f:.9f);
     const bool TravelHold=D->TravelProgress>0;
-    const float Progress=TravelHold?D->TravelProgress:D->SeatProgress;
-    if(Progress>0){DrawRect(FLinearColor(.04,.05,.05,.9),W*.35,H*.45,W*.30,18);DrawRect(FLinearColor(.3,1,.65),W*.35,H*.45,W*.30*Progress,18);Text(TravelHold?(IsLake&&!D->bSeated?TEXT("Hold to return to Base..."):TEXT("Hold to travel...")):TEXT("Hold to sit..."),W*.43,H*.45-25);}
+    const float Progress=TravelHold?D->TravelProgress:IsHill?D->HillSelectionProgress:D->SeatProgress;
+    if(Progress>0){
+        if(IsHillSky){const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y=R.W*H+15*S,Width=(R.Z-R.X)*W;
+            DrawRect(FLinearColor(.09,.025,.045,.9),X,Y,Width,4*S);DrawRect(FLinearColor(1,.38,.45),X,Y,Width*Progress,4*S);
+        }else{DrawRect(FLinearColor(.04,.05,.05,.9),W*.35,H*.45,W*.30,18);DrawRect(FLinearColor(.3,1,.65),W*.35,H*.45,W*.30*Progress,18);Text(TravelHold?(IsLake&&!D->bSeated?TEXT("Hold to return to Base..."):TEXT("Hold to travel...")):(IsHill?TEXT("Hold to choose..."):TEXT("Hold to sit...")),W*.43,H*.45-25);}
+    }
     if(D->bSeated)Text(TEXT("SEATED"),W*.48,24,FLinearColor(.7,1,.8));
     if(auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>())if(Clock->bStarted){
         const FString Label=(Clock->IsNextDay()?TEXT("DAY +1  "):TEXT("NIGHT  "))+Clock->GetTimeLabel()+(Clock->bPreviewMode?TEXT("  PREVIEW"):TEXT(""));
-        Text(Label,W*.46,54,FLinearColor(.75,.85,1),1.05);
+        Text(Label,W*(IsHillSky?.36f:.46f),IsHillSky?24:54,FLinearColor(.75,.85,1),1.05);
     }
     // Hand cursors last, so they sit above every panel. Fixed screen size:
     // an outlined ring while the hand is open, a filled disc while gripping.

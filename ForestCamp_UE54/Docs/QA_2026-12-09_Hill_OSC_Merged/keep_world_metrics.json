@@ -1,0 +1,199 @@
+{
+  "method": "Read-only completed UE CSV analysis; nearest-rank p95; FPS=1000/mean FrameTime.",
+  "captures": [
+    {
+      "label": "keep_world",
+      "csv_name": "keep_world.csv",
+      "source_sha256": "163382028fd4291c5f6520ff06d619069724e3a511bb85eec4ed1b97c6d4827e",
+      "metadata": {
+        "platform": "Mac",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.4-CL-35576357",
+        "engineversion": "5.4.4-35576357+++UE5+Release-5.4",
+        "os": "macOS 15.6.1 24G90",
+        "cpu": "Apple|Apple M3 Pro",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "deviceprofile": "MacEditor",
+        "largeworldcoordinates": "1",
+        "streamingpoolsizemb": "1000",
+        "targetframerate": "60",
+        "starttimestamp": "1796819318",
+        "endtimestamp": "1796819323"
+      },
+      "command_settings": {
+        "ResX": 1280,
+        "ResY": 720,
+        "nullrhi": false
+      },
+      "log": {
+        "log_name": "keep_world.log",
+        "capture_completed": true,
+        "observed_cvars": {
+          "t.MaxFPS": 0.0,
+          "r.VSync": 0.0,
+          "r.ScreenPercentage": 0.0,
+          "sg.ViewDistanceQuality": 3.0,
+          "sg.FoliageQuality": 3.0,
+          "sg.ShadowQuality": 3.0
+        },
+        "gpu_name": "Apple M3 Pro"
+      },
+      "csv_structure": {
+        "initial_columns": 273,
+        "final_columns": 275,
+        "appended_columns": [
+          "Exclusive/Background Worker #3/Material_UpdateDeferredCachedUniformExpressions",
+          "FMsgLogf/FMsgLogfCount"
+        ],
+        "data_rows_by_column_count": {
+          "273": 56,
+          "274": 112,
+          "275": 132
+        },
+        "missing_trailing_stats": "Absent until first observed; never filled with zero."
+      },
+      "captured_frames": 300,
+      "excluded_initial_frames": 60,
+      "sample_rows": 240,
+      "valid_frametime_frames": 240,
+      "observed_seconds": 4.2478957,
+      "metrics": {
+        "FrameTime": {
+          "n": 240,
+          "mean": 17.699565416666665,
+          "median": 17.660899999999998,
+          "p95_nearest_rank": 18.0999,
+          "min": 16.8709,
+          "max": 26.3178,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GameThreadTime": {
+          "n": 240,
+          "mean": 1.2581320833333334,
+          "median": 1.25985,
+          "p95_nearest_rank": 1.4161,
+          "min": 1.0513,
+          "max": 1.5627,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RenderThreadTime": {
+          "n": 240,
+          "mean": 17.699481666666667,
+          "median": 17.6598,
+          "p95_nearest_rank": 18.0978,
+          "min": 16.9058,
+          "max": 26.3117,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHIThreadTime": {
+          "n": 240,
+          "mean": 3.5462979166666666,
+          "median": 3.5271,
+          "p95_nearest_rank": 3.7739,
+          "min": 3.2535,
+          "max": 5.6215,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GPUTime": {
+          "n": 240,
+          "mean": 17.241788333333332,
+          "median": 17.254649999999998,
+          "p95_nearest_rank": 17.6918,
+          "min": 16.444,
+          "max": 18.0062,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GPU/Total": {
+          "n": 240,
+          "mean": 17.6447,
+          "median": 17.6485,
+          "p95_nearest_rank": 18.083,
+          "min": 16.877,
+          "max": 25.904,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHI/DrawCalls": {
+          "n": 240,
+          "mean": 166.14583333333334,
+          "median": 166.0,
+          "p95_nearest_rank": 188.0,
+          "min": 154.0,
+          "max": 211.0,
+          "unit": "count/frame",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHI/PrimitivesDrawn": {
+          "n": 240,
+          "mean": 2600032.1333333333,
+          "median": 2229988.0,
+          "p95_nearest_rank": 3357566.0,
+          "min": 1097142.0,
+          "max": 3357572.0,
+          "unit": "count/frame",
+          "excluded_invalid_or_missing": 0
+        },
+        "PhysicalUsedMB": {
+          "n": 240,
+          "mean": 1934.1395895833334,
+          "median": 1929.3516,
+          "p95_nearest_rank": 1947.5781,
+          "min": 1923.2656,
+          "max": 1947.9375,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 1946.4531,
+          "last": 1924.5,
+          "last_minus_first": -21.95309999999995
+        },
+        "VirtualUsedMB": {
+          "n": 240,
+          "mean": 407983.02708291664,
+          "median": 407976.75,
+          "p95_nearest_rank": 407997.5625,
+          "min": 407970.5312,
+          "max": 408177.8438,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 407989.8438,
+          "last": 407974.5312,
+          "last_minus_first": -15.312599999946542
+        },
+        "MemoryFreeMB": {
+          "n": 240,
+          "mean": 4426.788492916667,
+          "median": 4458.8594,
+          "p95_nearest_rank": 4483.6094,
+          "min": 4180.0938,
+          "max": 4483.6094,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 4180.0938,
+          "last": 4420.5625,
+          "last_minus_first": 240.46870000000035
+        }
+      },
+      "missing_columns": []
+    }
+  ],
+  "limits": [
+    "Initial exclusion is a frame count, not a duration or shader-completion guarantee.",
+    "No FPS gain is inferred. Empty vegetation and restored vegetation perform different work.",
+    "A ForceLOD=0/auto comparison requires the same restored scene, camera, settings and warmed state.",
+    "NullRHI runs are functional tests, not rendered performance evidence.",
+    "GPU timings include asynchronous measurements; missing/zero GPU samples are excluded and counted.",
+    "RenderThreadTime may include GPU synchronization waits; RHI primitives include multiple passes.",
+    "PhysicalUsedMB is process resident memory on this Mac; VirtualUsedMB is address-space usage, not RAM.",
+    "MemoryFreeMB is system available memory. None of these is dedicated VRAM usage.",
+    "A short first-to-last memory delta is not evidence of a leak or eight-hour stability.",
+    "targetframerate is profiler metadata, not measured FPS or proof of an active frame-rate cap."
+  ]
+}

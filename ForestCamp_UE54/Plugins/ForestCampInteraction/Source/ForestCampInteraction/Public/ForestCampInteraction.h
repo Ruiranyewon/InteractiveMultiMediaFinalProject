@@ -16,6 +16,11 @@ class UPointLightComponent;
 class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class AForestCampCooler;
+class ACameraActor;
+class UGameViewportClient;
+
+UENUM(BlueprintType)
+enum class EFCHillView : uint8 { Entry, Deck, Sky };
 
 UENUM(BlueprintType)
 enum class EFCItemKind : uint8 { Firewood, TealPowder, RosePowder, VioletPowder };
@@ -173,6 +178,30 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Lake|State") int32 StoredFishCount = 0;
     UPROPERTY(BlueprintReadOnly, Category="Lake|State") int32 ReleasedFishCount = 0;
 
+    // Explicit bindings keep Hill camera navigation independent of Base/Lake seating.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Scene") bool bEnableHillExperience = false;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Constellations") bool bReceiveConstellationsOSC = true;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Views") TObjectPtr<ACameraActor> HillEntryViewActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Views") TObjectPtr<ACameraActor> HillDeckViewActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Views") TObjectPtr<ACameraActor> HillSkyViewActor;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Scene") TObjectPtr<AActor> HillDeckTarget;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Scene") TObjectPtr<AActor> HillTelescopeTarget;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Scene") TObjectPtr<AActor> HillStairsTarget;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection", meta=(ClampMin="0.2")) float HillHoldSeconds = .9f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Views", meta=(ClampMin="0", ClampMax="3")) float HillTransitionSeconds = .6f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection", meta=(ClampMin="0", ClampMax="0.1")) float HillSelectionPadding = .02f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection", meta=(ClampMin="100")) float HillTargetMaxDistance = 2200;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection") FVector4 HillReturnScreenRect = FVector4(.055,.10,.155,.22);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Sky") FVector2D HillPolarisScreenPosition = FVector2D(.5,.48);
+    /** Skip the hidden 3D scene only during the full-screen sky; restore the prior viewport flag on exit. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Sky") bool bHillSuppressWorldRendering = true;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") EFCHillView HillView = EFCHillView::Entry;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") bool bHillTransitioning = false;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") float HillSelectionProgress = 0;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") FString HillHint;
+    UFUNCTION(BlueprintCallable, Category="Hill|Actions") void ReturnHillToEntry();
+    UFUNCTION(BlueprintPure, Category="Hill|Selection") bool GetHillTargetScreenRect(AActor* Target, FVector4& OutRect) const;
+
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") TArray<FFCHandState> Hands;
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 ActiveHand = 1;
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 Fuel = 0;
@@ -217,6 +246,7 @@ private:
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LakeFishingLineVisual;
     bool PreviousGrip[2] = {false,false};
     bool GripLatch[2] = {false,false};
+    bool OSCTrackedState[2] = {true,true};
     bool HandNeedsRelease[2] = {true,true};
     bool bLookEnabled = true;
     bool bReady = false;
@@ -237,6 +267,18 @@ private:
     int32 LakeReviewStage = 0;
     bool bLakeFishingTestRunning = false;
     bool bReturnTestRunning = false;
+    bool bHillTestRunning = false;
+    bool bHillInitialized = false;
+    double HillTransitionEndsAt = 0;
+    int32 PendingHillTarget = INDEX_NONE;
+    int32 PendingHillHand = INDEX_NONE;
+    float HillHoldTimer = 0;
+    FTransform HillSavedDeckTransform;
+    float HillSavedDeckFOV = 80;
+    bool bHillHasSavedDeckView = false;
+    TWeakObjectPtr<UGameViewportClient> HillSkyRenderingViewport;
+    bool bHillSavedDisableWorldRendering = false;
+    bool bHillOwnsWorldRenderingOverride = false;
     bool bLakeInitialized = false;
     bool bLakeCatchArmed = false;
     bool LakePreviousGrip[2] = {false,false};
@@ -300,6 +342,16 @@ private:
     bool ProjectLakeBounds(const FVector& Center, const FVector& Extent, FVector4& OutRect) const;
     bool UpdateOSCListener();
     bool IsLakeReturnHoldActive() const;
+    void InitializeHillExperience();
+    void UpdateHillExperience(float Dt);
+    void SetHillView(EFCHillView NewView, bool bImmediate=false);
+    void ResetHillSelection();
+    void CleanupHillExperience();
+    void SetHillSkyWorldRendering(bool bSuppress);
+    int32 FindHillTarget(int32 Hand) const;
+    void StartHillTest();
+    void TickHillTest(float Dt);
+    void TickHillSkyReview(float Dt);
     void TestCheck(const FString& Name, bool bPassed);
     void TestHandAtWorld(int32 Hand,const FVector& World,bool Grip);
 };

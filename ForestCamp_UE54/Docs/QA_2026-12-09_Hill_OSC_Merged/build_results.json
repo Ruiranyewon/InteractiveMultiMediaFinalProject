@@ -1,0 +1,16 @@
+[
+  {
+    "target": "host_plugin",
+    "exit_code": 0,
+    "compile_errors": [],
+    "seconds": 39.65,
+    "log": "source/hill_sky_20261209/build_host_plugin.log"
+  },
+  {
+    "target": "actual_project",
+    "exit_code": 0,
+    "compile_errors": [],
+    "seconds": 29.59,
+    "log": "source/hill_sky_20261209/build_actual_project.log"
+  }
+]

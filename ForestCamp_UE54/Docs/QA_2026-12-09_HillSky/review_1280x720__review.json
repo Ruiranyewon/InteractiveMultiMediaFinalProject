@@ -1,0 +1,153 @@
+{
+  "passed": true,
+  "reason": "Four Sky screenshots processed; viewport restored for graceful engine shutdown.",
+  "mode": "review",
+  "map": "L_Hill",
+  "keep_world": false,
+  "world_rendering_disabled_during_sky": true,
+  "world_rendering_disabled_after_cleanup": false,
+  "clock_modified_by_harness": false,
+  "wall_seconds": 24.027094710618258,
+  "sky_seconds": 24.007687583565712,
+  "screenshots": [
+    {
+      "file": "<PROJECT_ROOT>/Unreal/ForestCamp_UE54/Saved/ForestCamp/SkyReview_0.png",
+      "scheduled_sky_seconds": 3,
+      "request_sky_seconds": 3.0029190815985203,
+      "clock_hour_at_request": 22.629665423805516,
+      "clock_elapsed_seconds": 3.777999084442854,
+      "sky_rotation_degrees": 9.444981357082796,
+      "viewport_pixels": [
+        1280,
+        720
+      ],
+      "polaris_normalized": [
+        0.5,
+        0.48
+      ],
+      "polaris_pixels": [
+        640,
+        345.59999999999997
+      ],
+      "return_rect_normalized": [
+        0.055,
+        0.1,
+        0.155,
+        0.22
+      ],
+      "return_rect_pixels": [
+        70.4,
+        72,
+        198.4,
+        158.4
+      ],
+      "world_rendering_disabled": true,
+      "processed_and_saved": true
+    },
+    {
+      "file": "<PROJECT_ROOT>/Unreal/ForestCamp_UE54/Saved/ForestCamp/SkyReview_1.png",
+      "scheduled_sky_seconds": 9,
+      "request_sky_seconds": 9.000602126121521,
+      "clock_hour_at_request": 23.629280236239236,
+      "clock_elapsed_seconds": 9.775696210563183,
+      "sky_rotation_degrees": 24.43920354358859,
+      "viewport_pixels": [
+        1280,
+        720
+      ],
+      "polaris_normalized": [
+        0.5,
+        0.48
+      ],
+      "polaris_pixels": [
+        640,
+        345.59999999999997
+      ],
+      "return_rect_normalized": [
+        0.055,
+        0.1,
+        0.155,
+        0.22
+      ],
+      "return_rect_pixels": [
+        70.4,
+        72,
+        198.4,
+        158.4
+      ],
+      "world_rendering_disabled": true,
+      "processed_and_saved": true
+    },
+    {
+      "file": "<PROJECT_ROOT>/Unreal/ForestCamp_UE54/Saved/ForestCamp/SkyReview_2.png",
+      "scheduled_sky_seconds": 15,
+      "request_sky_seconds": 15.008216917514801,
+      "clock_hour_at_request": 0.6305485833436251,
+      "clock_elapsed_seconds": 15.783297333866358,
+      "sky_rotation_degrees": 39.458228750154376,
+      "viewport_pixels": [
+        1280,
+        720
+      ],
+      "polaris_normalized": [
+        0.5,
+        0.48
+      ],
+      "polaris_pixels": [
+        640,
+        345.59999999999997
+      ],
+      "return_rect_normalized": [
+        0.055,
+        0.1,
+        0.155,
+        0.22
+      ],
+      "return_rect_pixels": [
+        70.4,
+        72,
+        198.4,
+        158.4
+      ],
+      "world_rendering_disabled": true,
+      "processed_and_saved": true
+    },
+    {
+      "file": "<PROJECT_ROOT>/Unreal/ForestCamp_UE54/Saved/ForestCamp/SkyReview_3.png",
+      "scheduled_sky_seconds": 21,
+      "request_sky_seconds": 21.008141458034515,
+      "clock_hour_at_request": 1.6305357223997525,
+      "clock_elapsed_seconds": 21.783220250159502,
+      "sky_rotation_degrees": 54.458035835996284,
+      "viewport_pixels": [
+        1280,
+        720
+      ],
+      "polaris_normalized": [
+        0.5,
+        0.48
+      ],
+      "polaris_pixels": [
+        640,
+        345.59999999999997
+      ],
+      "return_rect_normalized": [
+        0.055,
+        0.1,
+        0.155,
+        0.22
+      ],
+      "return_rect_pixels": [
+        70.4,
+        72,
+        198.4,
+        158.4
+      ],
+      "world_rendering_disabled": true,
+      "processed_and_saved": true
+    }
+  ],
+  "final_clock_hour": 2,
+  "clock_duration_seconds": 24,
+  "clock_preview_mode": true
+}
