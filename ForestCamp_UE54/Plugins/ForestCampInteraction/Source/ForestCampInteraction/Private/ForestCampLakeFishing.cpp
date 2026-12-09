@@ -232,20 +232,7 @@ bool AForestCampInteractionDirector::IsHandInLakeRect(int32 Hand,const FVector4&
 
 bool AForestCampInteractionDirector::ProjectLakeBounds(const FVector& Center,const FVector& Extent,FVector4& OutRect)const
 {
-    if(!PC)return false;int32 Width=0,Height=0;PC->GetViewportSize(Width,Height);if(Width<1||Height<1)return false;
-    FVector2D Minimum(1e10,1e10),Maximum(-1e10,-1e10);int32 Valid=0;
-    for(int32 Corner=0;Corner<8;++Corner){
-        FVector2D Screen;
-        if(Project(Center+Extent*FVector((Corner&1)?1:-1,(Corner&2)?1:-1,(Corner&4)?1:-1),Screen)){
-            Minimum.X=FMath::Min(Minimum.X,Screen.X);Minimum.Y=FMath::Min(Minimum.Y,Screen.Y);
-            Maximum.X=FMath::Max(Maximum.X,Screen.X);Maximum.Y=FMath::Max(Maximum.Y,Screen.Y);++Valid;
-        }
-    }
-    if(Valid<4)return false;
-    const float Padding=FMath::Clamp(LakeSelectionPadding,0.f,.1f);
-    OutRect=FVector4(FMath::Clamp(Minimum.X/Width-Padding,0.,1.),FMath::Clamp(Minimum.Y/Height-Padding,0.,1.),
-                    FMath::Clamp(Maximum.X/Width+Padding,0.,1.),FMath::Clamp(Maximum.Y/Height+Padding,0.,1.));
-    return OutRect.Z-OutRect.X>.002&&OutRect.W-OutRect.Y>.002;
+    return ProjectScreenBounds(Center,Extent,LakeSelectionPadding,OutRect);
 }
 
 bool AForestCampInteractionDirector::GetLakeCoolerScreenRect(FVector4& OutRect)const
