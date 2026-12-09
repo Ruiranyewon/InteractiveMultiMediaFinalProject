@@ -204,20 +204,68 @@ void AForestCampInteractionDirector::ResetHandActionGate()
 float AForestCampInteractionDirector::ReachForHand(int32 Hand)const{return Hands.IsValidIndex(Hand)?FMath::Lerp(MinimumReach,MaximumReach,(float)Hands[Hand].Sample.Z):0;}
 FVector AForestCampInteractionDirector::PositionForSample(const FVector& S)const
 {
+    return PositionOnCursorRay(S,FMath::Lerp(MinimumReach,MaximumReach,(float)S.Z));
+}
+FVector AForestCampInteractionDirector::PositionOnCursorRay(const FVector& S,float Distance)const
+{
     if(!PC||!PC->PlayerCameraManager)return FVector::ZeroVector;
     int32 W=1280,H=720;PC->GetViewportSize(W,H);W=FMath::Max(W,1);H=FMath::Max(H,1);
-    FVector O,D;if(PC->DeprojectScreenPositionToWorld(S.X*W,S.Y*H,O,D))return PC->PlayerCameraManager->GetCameraLocation()+D*FMath::Lerp(MinimumReach,MaximumReach,(float)S.Z);
-    return PC->PlayerCameraManager->GetCameraLocation()+PC->PlayerCameraManager->GetCameraRotation().Vector()*FMath::Lerp(MinimumReach,MaximumReach,(float)S.Z);
+    FVector O,D;if(PC->DeprojectScreenPositionToWorld(S.X*W,S.Y*H,O,D))return PC->PlayerCameraManager->GetCameraLocation()+D*Distance;
+    return PC->PlayerCameraManager->GetCameraLocation()+PC->PlayerCameraManager->GetCameraRotation().Vector()*Distance;
 }
 bool AForestCampInteractionDirector::Project(const FVector& W,FVector2D& Screen)const{return PC&&PC->ProjectWorldLocationToScreen(W,Screen);}
 
+bool AForestCampInteractionDirector::ProjectScreenBounds(const FVector& Center,const FVector& Extent,float Padding,FVector4& OutRect)const
+{
+    if(!PC)return false;int32 Width=0,Height=0;PC->GetViewportSize(Width,Height);if(Width<1||Height<1)return false;
+    FVector2D Minimum(1e10,1e10),Maximum(-1e10,-1e10);int32 Valid=0;
+    for(int32 Corner=0;Corner<8;++Corner){
+        FVector2D Screen;
+        if(Project(Center+Extent*FVector((Corner&1)?1:-1,(Corner&2)?1:-1,(Corner&4)?1:-1),Screen)){
+            Minimum.X=FMath::Min(Minimum.X,Screen.X);Minimum.Y=FMath::Min(Minimum.Y,Screen.Y);
+            Maximum.X=FMath::Max(Maximum.X,Screen.X);Maximum.Y=FMath::Max(Maximum.Y,Screen.Y);++Valid;
+        }
+    }
+    if(Valid<4)return false;
+    Padding=FMath::Clamp(Padding,0.f,.1f);
+    OutRect=FVector4(FMath::Clamp(Minimum.X/Width-Padding,0.,1.),FMath::Clamp(Minimum.Y/Height-Padding,0.,1.),
+                    FMath::Clamp(Maximum.X/Width+Padding,0.,1.),FMath::Clamp(Maximum.Y/Height+Padding,0.,1.));
+    return OutRect.Z-OutRect.X>.002&&OutRect.W-OutRect.Y>.002;
+}
+
+// Pickups are chosen by what the cursor covers on screen, not by 3D hand depth.
 int32 AForestCampInteractionDirector::FindNearbyItem(int32 H)const
 {
-    int32 Best=INDEX_NONE;float Distance=GrabDistance;
-    for(int32 I=0;I<Items.Num();++I){const auto& Item=Items[I];if(!IsValid(Item.SourceActor)||Item.Holder!=INDEX_NONE||Item.ReturnAt>0)continue;
-        const float D=FVector::Dist(Hands[H].WorldPosition,Item.SourceActor->GetActorLocation()+Item.CenterOffset);
-        if(D<Distance){Distance=D;Best=I;}}
+    if(!PC||!Hands.IsValidIndex(H)||!Hands[H].bTracked)return INDEX_NONE;
+    int32 W=1,VH=1;PC->GetViewportSize(W,VH);W=FMath::Max(W,1);VH=FMath::Max(VH,1);
+    const FVector2D Cursor(Hands[H].Sample.X*W,Hands[H].Sample.Y*VH);
+    // Small powder jars still get a finger-sized target, matching the sign selection.
+    const float MinimumHitRadius=FMath::Max(34.f,W*.022f);
+    const FVector Camera=PC->PlayerCameraManager?PC->PlayerCameraManager->GetCameraLocation():FVector::ZeroVector;
+    int32 Best=INDEX_NONE;bool BestInside=false;float BestScreen=TNumericLimits<float>::Max(),BestCamera=TNumericLimits<float>::Max();
+    for(int32 I=0;I<Items.Num();++I){const auto& Item=Items[I];
+        if(!IsValid(Item.SourceActor)||Item.SourceActor->IsHidden()||Item.Holder!=INDEX_NONE||Item.ReturnAt>0)continue;
+        FVector C,E;Item.SourceActor->GetActorBounds(false,C,E);FVector2D S;
+        if(!Project(C,S))continue;
+        FVector4 Rect;
+        const bool Inside=ProjectScreenBounds(C,E,ItemSelectionPadding,Rect)&&Hands[H].Sample.X>=Rect.X&&Hands[H].Sample.X<=Rect.Z&&Hands[H].Sample.Y>=Rect.Y&&Hands[H].Sample.Y<=Rect.W;
+        const float ScreenDistance=FVector2D::Distance(S,Cursor);
+        if(!Inside&&ScreenDistance>=MinimumHitRadius)continue;
+        // Prefer a cursor inside the item's outline, then the closest projected center, then the nearer item.
+        const float CameraDistance=FVector::Dist(Camera,C);
+        const bool Better=Inside!=BestInside?Inside:(!FMath::IsNearlyEqual(ScreenDistance,BestScreen,1.f)?ScreenDistance<BestScreen:CameraDistance<BestCamera);
+        if(Best==INDEX_NONE||Better){Best=I;BestInside=Inside;BestScreen=ScreenDistance;BestCamera=CameraDistance;}
+    }
     return Best;
+}
+
+bool AForestCampInteractionDirector::IsHandOverFire(int32 H)const
+{
+    if(!Hands.IsValidIndex(H))return false;
+    FVector4 Rect;
+    if(!ProjectScreenBounds(FirePosition+FireDropCenterOffset,FVector(FireDropRadius,FireDropRadius,FireDropHalfHeight),0,Rect))return false;
+    const FVector& S=Hands[H].Sample;
+    return S.X>=Rect.X&&S.X<=Rect.Z&&S.Y>=Rect.Y&&S.Y<=Rect.W;
 }
 
 void AForestCampInteractionDirector::UpdateHands(float Dt)
@@ -225,7 +273,8 @@ void AForestCampInteractionDirector::UpdateHands(float Dt)
     const double Now=GetWorld()->GetTimeSeconds();
     for(int32 H=0;H<2;++H){auto& Hand=Hands[H];
         if(bUseOSC&&Now-Hand.LastSampleTime>TrackingTimeout){Hand.bTracked=false;Hand.bGrip=false;ReleaseHand(H,true);HandNeedsRelease[H]=true;}
-        const FVector Target=PositionForSample(Hand.Sample);
+        // A held item keeps its grab distance and follows the cursor ray, so depth noise cannot push it around.
+        const FVector Target=Items.IsValidIndex(Hand.HeldItem)?PositionOnCursorRay(Hand.Sample,Hand.HeldDistance):PositionForSample(Hand.Sample);
         Hand.WorldPosition=FMath::VInterpTo(Hand.WorldPosition,Target,Dt,HandSmoothing);
         HandMarkers[H]->SetWorldLocation(Hand.WorldPosition);HandMarkers[H]->SetVisibility(Hand.bTracked);
         HandMarkers[H]->SetWorldScale3D(FVector(Hand.bGrip?.06:.04));
@@ -238,7 +287,7 @@ void AForestCampInteractionDirector::UpdateHands(float Dt)
     HoverItem=bSeated&&bBaseCamp&&Hands[ActiveHand].bTracked&&FindSign(ActiveHand)==INDEX_NONE?FindNearbyItem(ActiveHand):INDEX_NONE;
     HoverLabel=Items.IsValidIndex(HoverItem)?Items[HoverItem].DisplayName:TEXT("");
     if(bShowInteractionDebug&&Items.IsValidIndex(HoverItem)){FVector C,E;Items[HoverItem].SourceActor->GetActorBounds(false,C,E);DrawDebugBox(GetWorld(),C,E+FVector(3),FColor::Cyan,false,0,0,1);}
-    if(bShowInteractionDebug&&bSeated&&bBaseCamp&&(Hands[0].HeldItem!=INDEX_NONE||Hands[1].HeldItem!=INDEX_NONE))DrawDebugCircle(GetWorld(),FirePosition+FVector(0,0,28),FireDropRadius,48,FColor(255,190,65),false,0,0,1,FVector::ForwardVector,FVector::RightVector,false);
+    if(bShowInteractionDebug&&bSeated&&bBaseCamp&&(Hands[0].HeldItem!=INDEX_NONE||Hands[1].HeldItem!=INDEX_NONE))DrawDebugBox(GetWorld(),FirePosition+FireDropCenterOffset,FVector(FireDropRadius,FireDropRadius,FireDropHalfHeight),FColor(255,190,65),false,0,0,1);
 }
 
 bool AForestCampInteractionDirector::IsHandOverSeat(int32 H)const
@@ -286,15 +335,20 @@ bool AForestCampInteractionDirector::GrabItem(int32 H,int32 I)
 {
     if(!bSeated||!bBaseCamp||bTravelling||IsHandAwaitingRelease(H)||!Items.IsValidIndex(I)||Hands[H].HeldItem!=INDEX_NONE)return false;
     auto& Item=Items[I];if(!IsValid(Item.SourceActor)||Item.Holder!=INDEX_NONE||Item.ReturnAt>0)return false;
-    Item.Holder=H;Hands[H].HeldItem=I;Say(Item.DisplayName+TEXT(" grabbed. Move over the campfire and release."));return true;
+    Item.Holder=H;Hands[H].HeldItem=I;
+    // Pick the item up where it is: the hand jumps to it and keeps that camera distance while held.
+    const FVector ItemCenter=Item.SourceActor->GetActorLocation()+Item.CenterOffset;
+    Hands[H].WorldPosition=ItemCenter;
+    Hands[H].HeldDistance=PC&&PC->PlayerCameraManager?FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),ItemCenter):FMath::Lerp(MinimumReach,MaximumReach,(float)Hands[H].Sample.Z);
+    Say(Item.DisplayName+TEXT(" grabbed. Move over the campfire and release."));return true;
 }
 
 void AForestCampInteractionDirector::ReleaseHand(int32 H,bool Cancel)
 {
     if(!Hands.IsValidIndex(H))return;int32 I=Hands[H].HeldItem;if(!Items.IsValidIndex(I))return;
     Hands[H].HeldItem=INDEX_NONE;Items[I].Holder=INDEX_NONE;
-    const FVector P=Hands[H].WorldPosition;
-    if(!Cancel&&bSeated&&bBaseCamp&&!bTravelling&&FVector::DistSquaredXY(P,FirePosition)<FMath::Square(FireDropRadius)&&P.Z>FirePosition.Z-45&&P.Z<FirePosition.Z+180)Consume(I);
+    // Dropping is judged on screen as well: release with the cursor over the fire.
+    if(!Cancel&&bSeated&&bBaseCamp&&!bTravelling&&IsHandOverFire(H))Consume(I);
     else {ReturnItem(I);Say(Cancel?TEXT("Tracking interrupted: object returned safely."):TEXT("Outside fire: object returned to its table."));}
 }
 

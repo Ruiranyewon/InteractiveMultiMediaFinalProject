@@ -29,6 +29,8 @@ struct FFCHandState
     UPROPERTY(BlueprintReadOnly) bool bTracked = true;
     UPROPERTY(BlueprintReadOnly) FVector WorldPosition = FVector::ZeroVector;
     UPROPERTY(BlueprintReadOnly) int32 HeldItem = INDEX_NONE;
+    // Camera distance captured when an item is grabbed; the item stays on the cursor ray at this distance.
+    float HeldDistance = 0;
     double LastSampleTime = 0;
 };
 
@@ -106,7 +108,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") TObjectPtr<UMaterialInterface> HandMaterial;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MinimumReach = 40;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MaximumReach = 450;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float GrabDistance = 42;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands", meta=(ClampMin="0", ClampMax="0.1", ToolTip="Screen-space margin (fraction of the viewport) added around each pickup's projected bounds. The cursor only has to be over the item on screen; hand depth is ignored.")) float ItemSelectionPadding = .015f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ToolTip="Releasing a held item counts as a drop when the cursor is over this fire volume as seen on screen (half extents around FirePosition + FireDropCenterOffset).")) FVector FireDropCenterOffset = FVector(0,0,67.5);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") float FireDropHalfHeight = 112.5f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MouseSensitivity = .0018f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float HandSmoothing = 18;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") bool bUseOSC = false;
@@ -271,6 +275,9 @@ private:
     int32 FindNearbyItem(int32 Hand) const;
     int32 FindSign(int32 Hand, bool bRequireEligible=true) const;
     FVector PositionForSample(const FVector& Sample) const;
+    FVector PositionOnCursorRay(const FVector& Sample, float Distance) const;
+    bool ProjectScreenBounds(const FVector& Center, const FVector& Extent, float Padding, FVector4& OutRect) const;
+    bool IsHandOverFire(int32 Hand) const;
     void OnOSC(const FOSCMessage& Message, const FString& IP, uint16 Port);
     void TickSelfTest();
     void StartLakeReview();

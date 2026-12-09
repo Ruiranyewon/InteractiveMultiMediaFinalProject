@@ -212,15 +212,27 @@ void AForestCampInteractionDirector::TickSelfTest()
         if(!Items.IsValidIndex(Item)||!Items[Item].SourceActor){FailAndFinish(TEXT("All pickup sources remain valid"));return;}
         if(Phase==0)
         {
-            if(Round==1)TestCheck(TEXT("First firewood increases fuel"),Fuel==1);
+            if(Round==1)TestCheck(TEXT("First firewood increases fuel (dropped with a mismatched hand depth)"),Fuel==1);
             if(Round==2)TestCheck(TEXT("Teal powder changes the flame"),FireColorName==TEXT("Teal"));
             if(Round==3)TestCheck(TEXT("Rose powder changes the flame"),FireColorName==TEXT("Rose"));
             if(Round==4)TestCheck(TEXT("Violet powder changes the flame"),FireColorName==TEXT("Violet"));
             if(Round==5)TestCheck(TEXT("Second firewood increases fuel"),Fuel==2);
             TestHandAtWorld(Hand,Center(Items[Item].SourceActor),false);
+            // Round 0 uses a deliberately wrong hand depth: being over the item on screen is enough.
+            if(Round==0)SubmitHandSample(Hand,Hands[Hand].Sample.X,Hands[Hand].Sample.Y,Hands[Hand].Sample.Z<.5f?.95f:.05f,false,true);
         }
         if(Phase==1)Grip(Hand);
-        if(Phase==2){TestCheck(TEXT("Seated hand grabs ")+Items[Item].DisplayName,Hands[Hand].HeldItem==Item);TestHandAtWorld(Hand,FirePosition+FVector(0,0,55),true);NextTestTime=Now+.55;}
+        if(Phase==2){
+            TestCheck(TEXT("Seated hand grabs ")+Items[Item].DisplayName,Hands[Hand].HeldItem==Item);
+            if(Round==0)TestCheck(TEXT("Screen-space grab ignores a mismatched hand depth"),Hands[Hand].HeldItem==Item);
+            const FVector Before=Items[Item].SourceActor?Items[Item].SourceActor->GetActorLocation()+Items[Item].CenterOffset:FVector::ZeroVector;
+            TestHandAtWorld(Hand,FirePosition+FVector(0,0,55),true);
+            if(Round==0){
+                SubmitHandSample(Hand,Hands[Hand].Sample.X,Hands[Hand].Sample.Y,Hands[Hand].Sample.Z<.5f?.95f:.05f,true,true);
+                TestCheck(TEXT("Held item keeps its grab distance instead of jumping to hand depth"),Items[Item].SourceActor&&FMath::IsNearlyEqual(FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),Before),Hands[Hand].HeldDistance,1.f));
+            }
+            NextTestTime=Now+.55;
+        }
         if(Phase==3)SubmitHandSample(Hand,Hands[Hand].Sample.X,Hands[Hand].Sample.Y,Hands[Hand].Sample.Z,false,true);
     }
     else if(SelfTestStage==33)

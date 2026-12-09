@@ -122,7 +122,7 @@ void AForestCampInteractionDirector::TickReturnTest(float Dt)
     };
     if(bBaseCamp&&bSeated&&(R.Stage==28||R.Stage==204)){
         if(R.bPrioritySwitch&&!R.bPriorityChecked){
-            if(!Check(TEXT("A quick powder-to-sign grip cannot pick up the powder with its lagging 3D hand"),Hands[0].HeldItem==INDEX_NONE&&FindSign(0)==R.Sign))return;
+            if(!Check(TEXT("A quick powder-to-sign grip selects the sign, not the powder"),Hands[0].HeldItem==INDEX_NONE&&FindSign(0)==R.Sign))return;
             R.bPriorityChecked=true;
         }
         if(!R.bBaseHoldChecked&&TravelProgress>.2f&&TravelProgress<.9f){
@@ -217,7 +217,7 @@ void AForestCampInteractionDirector::TickReturnTest(float Dt)
         if(Elapsed<.3)return;
         if(!Check(TEXT("Open hand actually hovers within powder pickup range before moving to the sign"),Hands[0].HeldItem==INDEX_NONE&&!IsHandAwaitingRelease(0)&&FindNearbyItem(0)==R.PriorityItem))return;
         if(!Sign(TEXT("L_Lake"),true,false))return;
-        if(!Check(TEXT("Immediate sign grip is sampled while its 3D hand still remains near the powder"),Hands[0].bGrip&&FindNearbyItem(0)==R.PriorityItem))return;
+        if(!Check(TEXT("Immediate sign grip is sampled over the sign right after hovering the powder"),Hands[0].bGrip&&FindSign(0)==R.Sign))return;
         R.bPrioritySwitch=true;Session->AutomationTravelStep=712;Go(204,SignHoldSeconds+3);return;
     case 204:if(Now>R.Deadline)Check(TEXT("Base sign completes the second actual Lake transition"),false);return;
 
