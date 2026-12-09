@@ -276,7 +276,7 @@ void AForestCampInteractionDirector::UpdateHands(float Dt)
         // A held item keeps its grab distance and follows the cursor ray, so depth noise cannot push it around.
         const FVector Target=Items.IsValidIndex(Hand.HeldItem)?PositionOnCursorRay(Hand.Sample,Hand.HeldDistance):PositionForSample(Hand.Sample);
         Hand.WorldPosition=FMath::VInterpTo(Hand.WorldPosition,Target,Dt,HandSmoothing);
-        HandMarkers[H]->SetWorldLocation(Hand.WorldPosition);HandMarkers[H]->SetVisibility(Hand.bTracked);
+        HandMarkers[H]->SetWorldLocation(Hand.WorldPosition);HandMarkers[H]->SetVisibility(false); // the HUD draws the hand cursor in screen space
         HandMarkers[H]->SetWorldScale3D(FVector(Hand.bGrip?.06:.04));
         // Screen-space signs take priority over a pickup near the lagging 3D hand.
         if(Hand.bTracked&&Hand.bGrip&&!PreviousGrip[H]&&!HandNeedsRelease[H]&&bSeated&&bBaseCamp&&FindSign(H)==INDEX_NONE)GrabItem(H,FindNearbyItem(H));

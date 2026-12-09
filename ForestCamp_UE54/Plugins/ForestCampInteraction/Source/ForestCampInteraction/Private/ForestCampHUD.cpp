@@ -19,15 +19,6 @@ void AFCInteractionHUD::DrawHUD()
     const float PanelX=18.f;
     DrawRect(FLinearColor(.015,.025,.025,.87),PanelX,18,610*S,140*S);
     Text(D->bUseOSC?TEXT("FOREST CAMP  /  OSC HAND INPUT"):TEXT("FOREST CAMP  /  MOUSE HAND TEST"),PanelX+12,28,FLinearColor(.8,1,.9),1.1);
-    for(int32 I=0;I<D->Hands.Num();++I){const auto& Hand=D->Hands[I];
-        const FLinearColor Color=I==0?FLinearColor(.1,.85,1):FLinearColor(1,.25,.6);
-        const FVector2D P(Hand.Sample.X*W,Hand.Sample.Y*H);
-        if(Hand.bTracked){const float R=I==D->ActiveHand?10:6;
-            DrawLine(P.X-R,P.Y,P.X+R,P.Y,Color,2);DrawLine(P.X,P.Y-R,P.X,P.Y+R,Color,2);
-            if(Hand.bGrip)DrawRect(Color,P.X-3,P.Y-3,6,6);
-            Text(I==0?TEXT("L"):TEXT("R"),P.X+12,P.Y-10,Color,.8);
-        }
-    }
     for(int32 I=0;I<D->Hands.Num();++I){const auto& V=D->Hands[I];FLinearColor C=I==0?FLinearColor(.1,.85,1):FLinearColor(1,.25,.6);
         Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,(65+I*48)*S,C);
         const FString HandHint=D->IsHandAwaitingRelease(I)?TEXT("Open hand to continue"):(IsLake&&D->HeldFishHand==I?TEXT("Holding: freshwater fish"):(D->Items.IsValidIndex(V.HeldItem)?TEXT("Holding: ")+D->Items[V.HeldItem].DisplayName:TEXT("Holding: --")));
@@ -171,5 +162,26 @@ void AFCInteractionHUD::DrawHUD()
     if(auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>())if(Clock->bStarted){
         const FString Label=(Clock->IsNextDay()?TEXT("DAY +1  "):TEXT("NIGHT  "))+Clock->GetTimeLabel()+(Clock->bPreviewMode?TEXT("  PREVIEW"):TEXT(""));
         Text(Label,W*.46,54,FLinearColor(.75,.85,1),1.05);
+    }
+    // Hand cursors last, so they sit above every panel. Fixed screen size:
+    // an outlined ring while the hand is open, a filled disc while gripping.
+    const float CursorRadius=16.f*S;
+    auto Ring=[&](const FVector2D& P,float R,const FLinearColor& C,float Thickness){
+        constexpr int32 Segments=40;FVector2D Prev(P.X+R,P.Y);
+        for(int32 K=1;K<=Segments;++K){const float A=2.f*PI*K/Segments;const FVector2D Next(P.X+R*FMath::Cos(A),P.Y+R*FMath::Sin(A));
+            DrawLine(Prev.X,Prev.Y,Next.X,Next.Y,C,Thickness);Prev=Next;}
+    };
+    for(int32 I=0;I<D->Hands.Num();++I){const auto& Hand=D->Hands[I];
+        if(!Hand.bTracked)continue;
+        const FLinearColor Color=I==0?FLinearColor(.1,.85,1):FLinearColor(1,.25,.6);
+        const FVector2D P(Hand.Sample.X*W,Hand.Sample.Y*H);
+        if(Hand.bGrip){
+            Canvas->K2_DrawPolygon(nullptr,P,FVector2D(CursorRadius),40,FLinearColor(Color.R,Color.G,Color.B,.9f));
+            Ring(P,CursorRadius,FLinearColor(0,0,0,.75f),2.f*S);
+        }else{
+            Ring(P,CursorRadius,FLinearColor(0,0,0,.6f),5.f*S);
+            Ring(P,CursorRadius,Color,2.5f*S);
+            DrawRect(Color,P.X-1.5f*S,P.Y-1.5f*S,3*S,3*S);
+        }
     }
 }
