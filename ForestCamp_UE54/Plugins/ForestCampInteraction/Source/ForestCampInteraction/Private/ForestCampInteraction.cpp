@@ -3,6 +3,7 @@
 #include "ForestCampVisitorStars.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/BillboardComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/PointLightComponent.h"
@@ -60,6 +61,12 @@ AForestCampInteractionDirector::AForestCampInteractionDirector()
 void AForestCampInteractionDirector::BeginPlay()
 {
     Super::BeginPlay();
+    // Editor icons (trigger sprites etc.) are editor-only and absent in -game, but some were saved
+    // with "hidden in game" off, so they showed up as white shapes during Play-In-Editor.
+    for(TActorIterator<AActor> It(GetWorld());It;++It){
+        TArray<UBillboardComponent*> Sprites;It->GetComponents(Sprites);
+        for(UBillboardComponent* Sprite:Sprites)if(Sprite)Sprite->SetHiddenInGame(true);
+    }
     // Explicit map bindings also work in packaged builds; labels are an editor fallback.
     if(!IsValid(SeatActor)){
         const FString SeatLabel=bBaseCamp?TEXT("IA_Chair_01_Connected"):TEXT("IA_Lake_Chair_01_Connected");
