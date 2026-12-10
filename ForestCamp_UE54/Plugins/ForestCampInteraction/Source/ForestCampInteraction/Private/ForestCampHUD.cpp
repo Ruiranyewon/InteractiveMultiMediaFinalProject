@@ -24,6 +24,19 @@ void AFCInteractionHUD::DrawHUD()
         const auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>();
         DrawHillConstellationSky(this,Canvas,GetGameInstance()->GetSubsystem<UFCHillConstellations>(),Clock&&Clock->bStarted?Clock->GetVirtualHour():22.0,D->HillPolarisScreenPosition,D->HillReturnScreenRect);
     }
+    // Soft white glow on the currently aimable Hill target (no visitor-facing words).
+    if(IsHill&&D->bHillHighlightActive){
+        const FVector4 R=D->HillHighlightRect;
+        const FVector2D C((R.X+R.Z)*.5f*W,(R.Y+R.W)*.5f*H);
+        const float Spread=FMath::Clamp(D->HillHighlightSpread,1.f,3.f);
+        const FVector2D Radius(FMath::Max(34.f*S,(R.Z-R.X)*.5f*W*Spread),FMath::Max(34.f*S,(R.W-R.Y)*.5f*H*Spread));
+        const float Pulse=.82f+.18f*FMath::Sin(GetWorld()->GetRealTimeSeconds()*3.2f);
+        const float Strength=FMath::Clamp(D->HillHighlightStrength,0.f,1.f)*Pulse*(1.f+.6f*FMath::Clamp(D->HillSelectionProgress,0.f,1.f));
+        FLinearColor G=D->HillHighlightColor;G.A=FMath::Clamp(Strength,0.f,1.f);
+        // In the sky, keep the hover halo faint and warm so the red stars stay the focus.
+        if(D->HillHighlightTarget==3){G=FLinearColor(1.f,.62f,.56f,FMath::Clamp(Strength*.45f,0.f,1.f));}
+        DrawHillSoftGlow(Canvas,C,Radius,G);
+    }
     const float PanelX=IsHillSky?FMath::Max(18.f,W-18.f-610*S):18.f;
     DrawRect(FLinearColor(.015,.025,.025,IsHillSky?.64f:.87f),PanelX,18,610*S,140*S);
     Text((IsHillSky?FString(TEXT("HILL SKY  /  ")):FString(TEXT("FOREST CAMP  /  ")))+(D->bUseOSC?TEXT("OSC HAND INPUT"):TEXT("MOUSE HAND TEST")),PanelX+12,IsHillSky?18+10*S:28,FLinearColor(.8,1,.9),1.1);
@@ -160,24 +173,37 @@ void AFCInteractionHUD::DrawHUD()
             Text(TEXT("HILL / ")+ViewName+(D->bHillTransitioning?TEXT(" / MOVING"):TEXT("")),PanelX+12,Y+10,FLinearColor(.7,.86,1),1.05);
             Text(D->bHillTransitioning?TEXT("Open your hand after the view settles."):TEXT("Aim at a target and hold grab to choose."),PanelX+12,Y+36*S,FLinearColor(.88,.93,1),.82);
         }
-        if(!D->bHillTransitioning&&D->HillView!=EFCHillView::Sky){
-            auto TargetLabel=[&](AActor* Actor,const TCHAR* Label){FVector4 R;if(!D->GetHillTargetScreenRect(Actor,R))return;
-                const float X=(R.X+R.Z)*.5f*W,T=R.Y*H;Text(Label,FMath::Clamp(X-45*S,8.f,W-140*S),FMath::Max(Y+70*S,T-24*S),FLinearColor(.9,.94,1),.9);};
-            if(D->HillView==EFCHillView::Entry)TargetLabel(D->HillDeckTarget,TEXT("DECK"));
-            else {TargetLabel(D->HillTelescopeTarget,TEXT("TELESCOPE"));TargetLabel(D->HillStairsTarget,TEXT("STAIRS / ENTRY"));}
-        }
+        // Floating target captions (DECK / TELESCOPE / STAIRS) were removed: the glow above
+        // appears only while a hand is over an interactable target.
         if(D->HillView==EFCHillView::Sky){
             const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y0=R.Y*H,RW=(R.Z-R.X)*W,RH=(R.W-R.Y)*H;
             // An irregular six-star asterism, kept in screen space independently of celestial rotation.
             const float GW=FMath::Min(RW,RH*1.75f),GH=GW*.55f,GX=X+(RW-GW)*.5f;
             const FVector2D Shape[]={FVector2D(.13,.50),FVector2D(.40,.04),FVector2D(.38,.96),FVector2D(.47,.48),FVector2D(.70,.40),FVector2D(.90,.25)};
-            FVector2D P[6];for(int32 I=0;I<6;++I)P[I]=FVector2D(GX+Shape[I].X*GW,Y0+Shape[I].Y*GH);
+            FVector2D P[6];for(int32 I=0;I<6;++I)P[I]=FVector2D(GX+Shape[I].X*GW,Y0+(RH-GH)*.5f+Shape[I].Y*GH);
             bool Hover=false;for(const auto& Hand:D->Hands)if(Hand.bTracked&&Hand.Sample.X>=R.X&&Hand.Sample.X<=R.Z&&Hand.Sample.Y>=R.Y&&Hand.Sample.Y<=R.W)Hover=true;
-            const FLinearColor C=Hover?FLinearColor(1,.36,.42,.94):FLinearColor(1,.17,.24,.78);
-            auto Segment=[&](int32 A,int32 B){DrawHillSkyConnection(Canvas,P[A],P[B],4*S,FLinearColor(C.R,C.G,C.B,.07f));DrawHillSkyConnection(Canvas,P[A],P[B],.9f*S,FLinearColor(C.R,C.G,C.B,.38f));};
-            Segment(0,1);Segment(0,2);Segment(0,3);Segment(3,4);Segment(4,5);
-            for(int32 I=0;I<6;++I)DrawHillSkyStar(Canvas,P[I],(I==0?2.7f:1.9f)*S,C);
-            Text(TEXT("BACK TO DECK"),X+RW*.04f,Y0+GH+4*S,FLinearColor(1,.47,.53,.82),.78);
+            // Red "back" asterism in the night-sky mood: small twinkling red stars joined by a
+            // faint trail of red star dust (no caption, no hard lines). Brighter while hovered.
+            const float Now=GetWorld()->GetRealTimeSeconds();
+            const FLinearColor C=Hover?FLinearColor(1,.32,.28,1):FLinearColor(1,.10,.08,1);
+            const float StarScale=FMath::Clamp(D->HillReturnArrowStarScale,.5f,4.f);
+            DrawHillSoftGlow(Canvas,FVector2D(GX+GW*.5f,Y0+RH*.5f),FVector2D(GW*.62f,GH*.85f),FLinearColor(C.R,C.G*.6f,C.B*.6f,Hover?.20f:.11f));
+            static const int32 Pairs[][2]={{0,1},{0,2},{0,3},{3,4},{4,5}};
+            FRandomStream Dust(91731);
+            for(const auto& Pair:Pairs){
+                const FVector2D A=P[Pair[0]],B=P[Pair[1]],Side=FVector2D(-(B-A).Y,(B-A).X).GetSafeNormal();
+                for(int32 K=1;K<12;++K){
+                    const float T=K/12.f+Dust.FRandRange(-.03f,.03f);
+                    const FVector2D Q=FMath::Lerp(A,B,T)+Side*Dust.FRandRange(-2.2f,2.2f)*S;
+                    const float Tw=.55f+.45f*FMath::Sin(Now*(1.6f+Dust.FRand())+Dust.FRandRange(0,6.28f));
+                    DrawHillSkyStar(Canvas,Q,Dust.FRandRange(.45f,.85f)*S,FLinearColor(C.R,C.G,C.B,(.35f+.4f*Tw)*(Hover?1.f:.85f)));
+                }
+            }
+            for(int32 I=0;I<6;++I){
+                const float Tw=.5f+.5f*FMath::Sin(Now*(1.7f+.23f*I)+I*1.9f);
+                const float Rad=(I==0?2.6f:1.9f)*S*StarScale*(.92f+.12f*Tw);
+                DrawHillSparkleStar(Canvas,P[I],Rad,C,Rad*(3.0f+2.2f*Tw),.18f*I);
+            }
         }
     }
     const FString Controls=TEXT("TAB hand  |  Mouse X/Y  |  Wheel depth  |  LMB hold / release  |  G latch grip");

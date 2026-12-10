@@ -366,6 +366,26 @@ void AppendSkyLine(TArray<FCanvasUVTri>& Triangles,FVector2D A,FVector2D B,float
     Second.V0_Color=Color;Second.V1_Color=Color;Second.V2_Color=Color;
 }
 
+// Four (optionally eight) thin tapering rays: a soft "glint" so bright stars read as
+// twinkling light rather than flat 2D discs. Rays fade to transparent at their tips.
+void AppendSkySparkle(TArray<FCanvasUVTri>& Triangles,FVector2D Pixel,float Radius,float RayLength,FLinearColor Color,float Angle,bool bDiagonals)
+{
+    if(!FMath::IsFinite(Pixel.X)||!FMath::IsFinite(Pixel.Y)||Radius<=0||RayLength<=0)return;
+    Color.A=FMath::Clamp(Color.A,0.f,1.f);
+    const FLinearColor Tip(Color.R,Color.G,Color.B,0);
+    const int32 Rays=bDiagonals?8:4;
+    for(int32 I=0;I<Rays;++I){
+        const bool Minor=I%2==1&&bDiagonals;
+        const float A=Angle+(bDiagonals?I*PI*.25f:I*PI*.5f);
+        const FVector2D Dir(FMath::Cos(A),FMath::Sin(A)),Side(-Dir.Y,Dir.X);
+        const float Len=RayLength*(Minor?.45f:1.f),Half=Radius*(Minor?.22f:.34f);
+        FLinearColor Base=Color;Base.A*=Minor?.45f:.85f;
+        FCanvasUVTri& T=Triangles.AddDefaulted_GetRef();
+        T.V0_Pos=Pixel+Side*Half;T.V1_Pos=Pixel-Side*Half;T.V2_Pos=Pixel+Dir*Len;
+        T.V0_Color=Base;T.V1_Color=Base;T.V2_Color=Tip;
+    }
+}
+
 bool SegmentHitsSkyRect(FVector2D A,FVector2D B,const FVector4& Rect)
 {
     double Near=0,Far=1;
@@ -405,6 +425,37 @@ void DrawHillSkyStar(UCanvas* Canvas,FVector2D Pixel,float Radius,FLinearColor C
     if(!Batch.TriangleList.IsEmpty())Canvas->DrawItem(Batch);
 }
 
+void DrawHillSparkleStar(UCanvas* Canvas,FVector2D Pixel,float Radius,FLinearColor Color,float RayLength,float Angle)
+{
+    if(!Canvas||!Canvas->Canvas)return;
+    FCanvasTriangleItem& Batch=SkyStarBatch();Batch.TriangleList.Reset();
+    AppendSkyStar(Batch.TriangleList,Pixel,Radius,Color);
+    AppendSkySparkle(Batch.TriangleList,Pixel,Radius,RayLength,Color,Angle,true);
+    if(!Batch.TriangleList.IsEmpty())Canvas->DrawItem(Batch);
+}
+
+void DrawHillSoftGlow(UCanvas* Canvas,FVector2D Center,FVector2D Radius,FLinearColor Color)
+{
+    if(!Canvas||!Canvas->Canvas||!FMath::IsFinite(Center.X)||!FMath::IsFinite(Center.Y)||Radius.X<=0||Radius.Y<=0)return;
+    static FCanvasTriangleItem GlowBatch(FVector2D::ZeroVector,FVector2D::ZeroVector,FVector2D::ZeroVector,SkyWhiteTexture());
+    GlowBatch.BlendMode=SE_BLEND_Translucent;GlowBatch.TriangleList.Reset();
+    constexpr int32 Sides=48;
+    // Radial falloff rings (normalized radius, relative alpha): a hazy, edge-less halo.
+    static const float Rings[][2]={{0.f,1.f},{.35f,.78f},{.62f,.42f},{.82f,.16f},{1.f,0.f}};
+    const float A=FMath::Clamp(Color.A,0.f,1.f);
+    for(int32 Ring=0;Ring<4;++Ring)for(int32 I=0;I<Sides;++I){
+        const double A0=2.0*PI*I/Sides,A1=2.0*PI*(I+1)/Sides;
+        const FVector2D D0(FMath::Cos(A0)*Radius.X,FMath::Sin(A0)*Radius.Y),D1(FMath::Cos(A1)*Radius.X,FMath::Sin(A1)*Radius.Y);
+        const float R0=Rings[Ring][0],R1=Rings[Ring+1][0];
+        const FLinearColor C0(Color.R,Color.G,Color.B,A*Rings[Ring][1]),C1(Color.R,Color.G,Color.B,A*Rings[Ring+1][1]);
+        FCanvasUVTri& T0=GlowBatch.TriangleList.AddDefaulted_GetRef();
+        T0.V0_Pos=Center+D0*R0;T0.V1_Pos=Center+D0*R1;T0.V2_Pos=Center+D1*R1;T0.V0_Color=C0;T0.V1_Color=C1;T0.V2_Color=C1;
+        if(Ring>0){FCanvasUVTri& T1=GlowBatch.TriangleList.AddDefaulted_GetRef();
+            T1.V0_Pos=Center+D0*R0;T1.V1_Pos=Center+D1*R1;T1.V2_Pos=Center+D1*R0;T1.V0_Color=C0;T1.V1_Color=C1;T1.V2_Color=C0;}
+    }
+    Canvas->DrawItem(GlowBatch);
+}
+
 void DrawHillSkyConnection(UCanvas* Canvas,FVector2D A,FVector2D B,float Width,FLinearColor Color)
 {
     if(!Canvas||!Canvas->Canvas)return;
@@ -426,7 +477,7 @@ void DrawHillConstellationSky(AHUD* HUD,UCanvas* Canvas,const UFCHillConstellati
     auto Project=[&](FVector2D BasePixel){return RotateSkyPixel(BasePixel,Center,Cos,Sin);};
 
     // One truly opaque full-screen tile: no landscape/trees can show through Sky.
-    FCanvasTileItem Background(FVector2D::ZeroVector,Viewport,FLinearColor(.0007f,.00035f,.0085f,1));
+    FCanvasTileItem Background(FVector2D::ZeroVector,Viewport,FLinearColor(.0022f,.0020f,.0145f,1));
     Background.BlendMode=SE_BLEND_Opaque;Canvas->DrawItem(Background);
 
     const float Margin=12*Scale;
@@ -466,8 +517,15 @@ void DrawHillConstellationSky(AHUD* HUD,UCanvas* Canvas,const UFCHillConstellati
     for(const FBackdropStar& Star:Stars){
         const FVector2D P=Project(Center+Star.Base*CoverRadius);
         const float Radius=Star.Radius*Scale;if(!StarVisible(P,Radius))continue;
-        FLinearColor Color=Star.Color;Color.A*=.92f+.08f*FMath::Sin(TwinkleTime+Star.Phase);
+        // Gentle scintillation: brightness breathes, and the brightest stars carry a faint glint
+        // whose rays lengthen/shorten slowly instead of a uniform flat dot.
+        const float Breath=.5f+.5f*FMath::Sin(TwinkleTime*(1.f+.6f*FMath::Frac(Star.Phase))+Star.Phase);
+        FLinearColor Color=Star.Color;Color.A*=.78f+.22f*Breath;
         AppendSkyStar(Batch.TriangleList,P,Radius,Color);
+        if(Star.Radius>1.5f){
+            FLinearColor Glint=Color;Glint.A*=.55f;
+            AppendSkySparkle(Batch.TriangleList,P,Radius*.9f,Radius*(3.2f+3.f*Breath),Glint,.12f+Star.Phase*.02f,Star.Radius>2.f);
+        }
     }
 
     // Small, square drawing areas preserve visitors' shapes at every window aspect.
@@ -496,7 +554,11 @@ void DrawHillConstellationSky(AHUD* HUD,UCanvas* Canvas,const UFCHillConstellati
     }
     // Polaris is the fixed rotation axis, deliberately brighter than the other stars.
     const bool ShowPolaris=StarVisible(Center,3.4f*Scale);
-    if(ShowPolaris)AppendSkyStar(Batch.TriangleList,Center,3.4f*Scale,FLinearColor(.9f,.95f,1,1));
+    if(ShowPolaris){
+        const float Breath=.5f+.5f*FMath::Sin(TwinkleTime*1.3f);
+        AppendSkyStar(Batch.TriangleList,Center,3.0f*Scale,FLinearColor(.92f,.96f,1,1));
+        AppendSkySparkle(Batch.TriangleList,Center,2.6f*Scale,(10.f+5.f*Breath)*Scale,FLinearColor(.85f,.92f,1,.75f),.0f,true);
+    }
     if(!Batch.TriangleList.IsEmpty())Canvas->DrawItem(Batch);
-    if(ShowPolaris)HUD->DrawText(TEXT("POLARIS"),FLinearColor(.54f,.65f,.8f,.58f),Center.X+8*Scale,Center.Y+7*Scale,nullptr,.65f*Scale,false);
+    // The Polaris star stays as the rotation axis; its caption is intentionally not drawn.
 }

@@ -191,7 +191,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Views", meta=(ClampMin="0", ClampMax="3")) float HillTransitionSeconds = .6f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection", meta=(ClampMin="0", ClampMax="0.1")) float HillSelectionPadding = .02f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection", meta=(ClampMin="100")) float HillTargetMaxDistance = 2200;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection") FVector4 HillReturnScreenRect = FVector4(.055,.10,.155,.22);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection") FVector4 HillReturnScreenRect = FVector4(.04,.08,.19,.19);
+    // Visitor-facing affordance: a soft white glow replaces floating target labels.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation") FLinearColor HillHighlightColor = FLinearColor(1.f,.98f,.92f,1.f);
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="0", ClampMax="1")) float HillHighlightStrength = .38f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="1", ClampMax="3")) float HillHighlightSpread = 1.45f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="0.5", ClampMax="4")) float HillReturnArrowStarScale = 1.8f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Sky") FVector2D HillPolarisScreenPosition = FVector2D(.5,.48);
     /** Skip the hidden 3D scene only during the full-screen sky; restore the prior viewport flag on exit. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Sky") bool bHillSuppressWorldRendering = true;
@@ -199,6 +204,9 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Hill|State") bool bHillTransitioning = false;
     UPROPERTY(BlueprintReadOnly, Category="Hill|State") float HillSelectionProgress = 0;
     UPROPERTY(BlueprintReadOnly, Category="Hill|State") FString HillHint;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") bool bHillHighlightActive = false;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") int32 HillHighlightTarget = INDEX_NONE;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|State") FVector4 HillHighlightRect = FVector4(0,0,0,0);
     UFUNCTION(BlueprintCallable, Category="Hill|Actions") void ReturnHillToEntry();
     UFUNCTION(BlueprintPure, Category="Hill|Selection") bool GetHillTargetScreenRect(AActor* Target, FVector4& OutRect) const;
 
@@ -268,6 +276,7 @@ private:
     bool bLakeFishingTestRunning = false;
     bool bReturnTestRunning = false;
     bool bHillTestRunning = false;
+    bool bHillLayoutReviewRunning = false;
     bool bHillInitialized = false;
     double HillTransitionEndsAt = 0;
     int32 PendingHillTarget = INDEX_NONE;
@@ -352,6 +361,8 @@ private:
     void StartHillTest();
     void TickHillTest(float Dt);
     void TickHillSkyReview(float Dt);
+    void TickHillLayoutReview(float Dt);
+    void UpdateHillHighlight(int32 Target);
     void TestCheck(const FString& Name, bool bPassed);
     void TestHandAtWorld(int32 Hand,const FVector& World,bool Grip);
 };

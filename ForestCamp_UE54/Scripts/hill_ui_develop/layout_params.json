@@ -1,0 +1,44 @@
+{
+ "entry": {
+  "deck_point": [
+   735,
+   4600,
+   3530
+  ],
+  "distance": 1300,
+  "eye_height": 160,
+  "yaw_offset": 18,
+  "pitch_offset": -6,
+  "fov": 75,
+  "sign_forward": 115,
+  "sign_right": 40,
+  "sign_sink": 32
+ },
+ "deck": {
+  "telescope_xy": [
+   672,
+   4582
+  ],
+  "camera": [
+   612,
+   4688
+  ],
+  "eye_height": 158,
+  "yaw": -37,
+  "pitch": -15,
+  "fov": 88
+ },
+ "deck_target": {
+  "center": [
+   735,
+   4601,
+   3545
+  ],
+  "extent": [
+   132,
+   90,
+   35
+  ]
+ },
+ "rebuild_materials": []
+}

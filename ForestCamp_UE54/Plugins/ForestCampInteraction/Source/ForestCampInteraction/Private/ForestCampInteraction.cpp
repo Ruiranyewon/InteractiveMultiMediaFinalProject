@@ -132,10 +132,11 @@ void AForestCampInteractionDirector::InitializePlayer()
 void AForestCampInteractionDirector::Tick(float Dt)
 {
     Super::Tick(Dt);if(!bReady)InitializePlayer();if(!PC||!Player||bTravelling)return;
-    if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning&&!bHillTestRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
+    if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning&&!bHillTestRunning&&!bHillLayoutReviewRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
     if(bSeated)AnchorSeatedCamera();
     UpdateHands(Dt);UpdateFire(Dt);UpdateSeatSelection(Dt);UpdateLakeFishing(Dt);UpdateHillExperience(Dt);UpdateTravel(Dt);
     TickHillSkyReview(Dt);
+    TickHillLayoutReview(Dt);
     if(bTravelling)return;
     const double Now=GetWorld()->GetTimeSeconds();
     for(int32 I=0;I<Items.Num();++I)if(Items[I].ReturnAt>0&&Now>=Items[I].ReturnAt)ReturnItem(I);
