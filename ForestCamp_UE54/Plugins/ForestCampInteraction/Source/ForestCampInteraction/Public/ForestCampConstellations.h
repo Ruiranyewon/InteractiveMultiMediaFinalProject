@@ -65,7 +65,7 @@ private:
     bool bForceReplaceFailureForTests = false;
     bool LoadFromDisk(FString& OutReason);
     bool SaveToDisk(const TArray<FFCConstellation>& Values, FString& OutReason) const;
-    friend bool RunForestCampConstellationSelfTests(UWorld* World, TArray<FString>& Findings);
+    friend FORESTCAMPINTERACTION_API bool RunForestCampConstellationSelfTests(UWorld* World, TArray<FString>& Findings);
 };
 
 /** Artistic common-clock rotation: 22:00 = 0, midnight = 30, 02:00 = 60 degrees. */

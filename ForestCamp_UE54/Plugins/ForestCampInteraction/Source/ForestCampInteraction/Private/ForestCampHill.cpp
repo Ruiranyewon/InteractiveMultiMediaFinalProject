@@ -42,6 +42,12 @@ void AForestCampInteractionDirector::SetHillView(EFCHillView NewView,bool bImmed
         Camera->SetActorTransform(HillSavedDeckTransform);
         Camera->GetCameraComponent()->SetFieldOfView(HillSavedDeckFOV);
     }
+    if(!bImmediate&&NewView!=HillView){
+        if(NewView==EFCHillView::Sky){PlayCue(TelescopeSound);PlayCueDelayed(SkyOpenSound,.45f);}
+        else if(HillView==EFCHillView::Sky)PlayCue(TelescopeBackSound);
+        else if(NewView==EFCHillView::Deck)PlayCue(DeckUpSound);
+        else PlayCue(StairsDownSound);
+    }
     ResetHandActionGate();HillView=NewView;
     SetHillSkyWorldRendering(NewView==EFCHillView::Sky && bHillSuppressWorldRendering);
     const float Blend=bImmediate?0.f:(FMath::IsFinite(HillTransitionSeconds)?FMath::Clamp(HillTransitionSeconds,0.f,3.f):.6f);
@@ -118,6 +124,7 @@ void AForestCampInteractionDirector::UpdateHillExperience(float Dt)
     if(Target!=INDEX_NONE&&Closed)HillHoldTimer+=FMath::Max(0.f,Dt);
     const float Hold=FMath::IsFinite(HillHoldSeconds)?FMath::Max(.2f,HillHoldSeconds):.9f;
     HillSelectionProgress=FMath::Clamp(HillHoldTimer/Hold,0.f,1.f);
+    if(HillSelectionProgress>=1)PlayCue(SelectConfirmSound);
     if(HillSelectionProgress>=1)SetHillView(Target==0||Target==3?EFCHillView::Deck:Target==1?EFCHillView::Sky:EFCHillView::Entry);
 }
 
