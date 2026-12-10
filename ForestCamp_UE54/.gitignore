@@ -43,3 +43,6 @@ Desktop.ini
 *~
 __pycache__/
 *.pyc
+
+# Raw sound recordings are large; only the imported assets in Content/ForestCamp/Audio are shared.
+/SoundSource/*.wav

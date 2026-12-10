@@ -1,0 +1,23 @@
+{
+  "sdk_restored": true,
+  "build": [
+    {
+      "target": "host_plugin",
+      "exit_code": 0,
+      "compile_errors": [],
+      "seconds": 6.25,
+      "log": "<PROJECT_ROOT>/source/hill_sky_20261209/build_host_plugin.log"
+    },
+    {
+      "target": "actual_project",
+      "exit_code": 0,
+      "compile_errors": [],
+      "seconds": 6.71,
+      "log": "<PROJECT_ROOT>/source/hill_sky_20261209/build_actual_project.log"
+    }
+  ],
+  "source_copies": {
+    "<PROJECT_ROOT>/source/ForestCampInteraction": [],
+    "<PROJECT_ROOT>/Unreal/Build_ForestCampInteraction/HostProject/Plugins/ForestCampInteraction": []
+  }
+}

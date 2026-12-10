@@ -116,7 +116,7 @@ void AForestCampInteractionDirector::TickSelfTest()
     {
         const int32 Step=Session->AutomationTravelStep;
         const FString Map=GetWorld()->GetMapName();
-        const TCHAR* ExpectedMap=Step==1?TEXT("L_Lake"):Step==3?TEXT("L_Hill_Test"):TEXT("L_BaseCamp");
+        const TCHAR* ExpectedMap=Step==1?TEXT("L_Lake"):Step==3?TEXT("L_Hill"):TEXT("L_BaseCamp");
         if(SelfTestStage==100)
         {
             TestCheck(FString::Printf(TEXT("Actual sign transition step %d reaches %s"),Step,ExpectedMap),Map.Contains(ExpectedMap));
@@ -125,6 +125,13 @@ void AForestCampInteractionDirector::TickSelfTest()
             if(bBaseCamp)TestCheck(TEXT("Returning BaseCamp restores Violet flame and fuel three"),Fuel==3&&FireColorName==TEXT("Violet")&&FireColor.Equals(FLinearColor(.38,.035,1),.001f));
             if(Step==4){SelfTestStage=-1;ForestCampTests::Finish(Session);return;}
             TestCheck(TEXT("New level begins standing and requires a fresh hand release"),!bSeated&&IsHandAwaitingRelease(0));
+            if(Step==3){
+                TestCheck(TEXT("Final Hill begins in Entry with independent camera navigation"),bEnableHillExperience&&bHillInitialized&&HillView==EFCHillView::Entry&&CanTravelTo(TEXT("L_BaseCamp")));
+                Run.DestinationSign=FindDestination(TEXT("L_BaseCamp"));
+                if(Run.DestinationSign==INDEX_NONE){FailAndFinish(TEXT("Final Hill Base return sign is bound"));return;}
+                TestHandAtWorld(0,Center(TravelSigns[Run.DestinationSign].SignActor),true);
+                SelfTestStage=150;NextTestTime=Now+SignHoldSeconds+.35;return;
+            }
             if(!PointAtSeat(true))return;
             NextTestTime=Now+SeatHoldSeconds+.35;
         }
@@ -138,7 +145,7 @@ void AForestCampInteractionDirector::TickSelfTest()
         {
             TestCheck(TEXT("Fresh open then closed hold selects the destination chair"),bSeated&&IsHandAwaitingRelease(0));
             if(!bSeated){FailAndFinish(TEXT("Destination chair selection did not complete"));return;}
-            Run.DestinationSign=FindDestination(Step==2?TEXT("L_Hill_Test"):TEXT("L_BaseCamp"));
+            Run.DestinationSign=FindDestination(Step==2?TEXT("L_Hill"):TEXT("L_BaseCamp"));
             TestCheck(TEXT("Required seated destination sign is assigned"),Run.DestinationSign!=INDEX_NONE);
             if(Run.DestinationSign==INDEX_NONE){FailAndFinish(TEXT("Cannot test a missing destination sign"));return;}
             TestHandAtWorld(0,Center(TravelSigns[Run.DestinationSign].SignActor),true);
@@ -154,6 +161,12 @@ void AForestCampInteractionDirector::TickSelfTest()
         else if(SelfTestStage==105){TestHandAtWorld(0,Center(TravelSigns[Run.DestinationSign].SignActor),false);}
         else if(SelfTestStage==106){Session->AutomationTravelStep=Step+1;Grip(0);NextTestTime=Now+SignHoldSeconds+2.0;}
         else if(SelfTestStage==107){FailAndFinish(TEXT("Seated sign hold completed a level transition before timeout"));return;}
+        else if(SelfTestStage==150){
+            TestCheck(TEXT("Carried fist cannot activate the final Hill entry return"),!bTravelling&&IsHandAwaitingRelease(0)&&TravelProgress==0);
+            OpenBoth();TestHandAtWorld(0,Center(TravelSigns[Run.DestinationSign].SignActor),false);
+        }
+        else if(SelfTestStage==151){Session->AutomationTravelStep=4;Grip(0);NextTestTime=Now+SignHoldSeconds+2;}
+        else if(SelfTestStage==152){FailAndFinish(TEXT("Final Hill entry sign completes the Base return"));return;}
         ++SelfTestStage;return;
     }
 

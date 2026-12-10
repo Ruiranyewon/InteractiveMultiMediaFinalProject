@@ -1,0 +1,18 @@
+{
+  "based_on_main": "257383b1ca05be52a7b77f9610e6faac49643f9b",
+  "passed": true,
+  "unique_functional_checks": 458,
+  "counts": {
+    "hill_selftest.json": 139,
+    "interaction_selftest.json": 80,
+    "night_clock_selftest.json": 16,
+    "lake_fishing_selftest.json": 87,
+    "return_selftest.json": 86,
+    "constellation_selftest.json": 50
+  },
+  "rendered_hill_checks": 139,
+  "lfs_changed_files": 152,
+  "lfs_changed_bytes": 301095451,
+  "actual_osc_hardware_tested": false,
+  "eight_hour_soak_tested": false
+}

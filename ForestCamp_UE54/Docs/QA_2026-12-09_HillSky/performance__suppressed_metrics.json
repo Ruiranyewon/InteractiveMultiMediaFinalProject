@@ -1,0 +1,190 @@
+{
+  "method": "Read-only completed UE CSV analysis; nearest-rank p95; FPS=1000/mean FrameTime.",
+  "captures": [
+    {
+      "label": "suppressed",
+      "csv_name": "suppressed.csv",
+      "source_sha256": "f95834a825978001eb341fb4a6bd76aec758cb0157dbfa5d897f15ba6db27dac",
+      "metadata": {
+        "platform": "Mac",
+        "config": "Development",
+        "buildversion": "++UE5+Release-5.4-CL-35576357",
+        "engineversion": "5.4.4-35576357+++UE5+Release-5.4",
+        "os": "macOS 15.6.1 24G90",
+        "cpu": "Apple|Apple M3 Pro",
+        "pgoenabled": "0",
+        "pgoprofilingenabled": "0",
+        "ltoenabled": "0",
+        "asan": "0",
+        "deviceprofile": "MacEditor",
+        "largeworldcoordinates": "1",
+        "streamingpoolsizemb": "1000",
+        "targetframerate": "60",
+        "starttimestamp": "1796818524",
+        "endtimestamp": "1796818524"
+      },
+      "command_settings": {
+        "ResX": 1280,
+        "ResY": 720,
+        "nullrhi": false
+      },
+      "log": {
+        "log_name": "suppressed.log",
+        "capture_completed": true,
+        "observed_cvars": {},
+        "gpu_name": "Apple M3 Pro"
+      },
+      "csv_structure": {
+        "initial_columns": 185,
+        "final_columns": 186,
+        "appended_columns": [
+          "FMsgLogf/FMsgLogfCount"
+        ],
+        "data_rows_by_column_count": {
+          "185": 30,
+          "186": 270
+        },
+        "missing_trailing_stats": "Absent until first observed; never filled with zero."
+      },
+      "captured_frames": 300,
+      "excluded_initial_frames": 60,
+      "sample_rows": 240,
+      "valid_frametime_frames": 240,
+      "observed_seconds": 0.1486191,
+      "metrics": {
+        "FrameTime": {
+          "n": 240,
+          "mean": 0.61924625,
+          "median": 0.5877,
+          "p95_nearest_rank": 0.7719,
+          "min": 0.4394,
+          "max": 3.899,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GameThreadTime": {
+          "n": 240,
+          "mean": 0.5802033333333333,
+          "median": 0.5695,
+          "p95_nearest_rank": 0.6973,
+          "min": 0.4206,
+          "max": 0.8982,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RenderThreadTime": {
+          "n": 240,
+          "mean": 0.25534541666666666,
+          "median": 0.255,
+          "p95_nearest_rank": 0.2928,
+          "min": 0.1893,
+          "max": 0.3991,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHIThreadTime": {
+          "n": 240,
+          "mean": 0.33938375,
+          "median": 0.31925000000000003,
+          "p95_nearest_rank": 0.3855,
+          "min": 0.2586,
+          "max": 3.442,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GPUTime": {
+          "n": 240,
+          "mean": 0.34377239583333336,
+          "median": 0.3718,
+          "p95_nearest_rank": 0.3831,
+          "min": 0.025875,
+          "max": 0.7562,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "GPU/Total": {
+          "n": 240,
+          "mean": 0.013991666666666668,
+          "median": 0.012,
+          "p95_nearest_rank": 0.017,
+          "min": 0.008,
+          "max": 0.148,
+          "unit": "ms",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHI/DrawCalls": {
+          "n": 240,
+          "mean": 16.0,
+          "median": 16.0,
+          "p95_nearest_rank": 16.0,
+          "min": 16.0,
+          "max": 16.0,
+          "unit": "count/frame",
+          "excluded_invalid_or_missing": 0
+        },
+        "RHI/PrimitivesDrawn": {
+          "n": 240,
+          "mean": 6685.658333333334,
+          "median": 6686.0,
+          "p95_nearest_rank": 6686.0,
+          "min": 6684.0,
+          "max": 6686.0,
+          "unit": "count/frame",
+          "excluded_invalid_or_missing": 0
+        },
+        "PhysicalUsedMB": {
+          "n": 240,
+          "mean": 1144.7652941666668,
+          "median": 1144.8438,
+          "p95_nearest_rank": 1146.0156,
+          "min": 1141.9531,
+          "max": 1146.4844,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 1144.2344,
+          "last": 1146.1094,
+          "last_minus_first": 1.875
+        },
+        "VirtualUsedMB": {
+          "n": 240,
+          "mean": 407692.07865916664,
+          "median": 407693.4375,
+          "p95_nearest_rank": 407697.0,
+          "min": 407681.9062,
+          "max": 407753.0,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 407693.4375,
+          "last": 407693.4688,
+          "last_minus_first": 0.03129999997327104
+        },
+        "MemoryFreeMB": {
+          "n": 240,
+          "mean": 4338.0,
+          "median": 4338.0,
+          "p95_nearest_rank": 4338.0,
+          "min": 4338.0,
+          "max": 4338.0,
+          "unit": "MiB",
+          "excluded_invalid_or_missing": 0,
+          "first": 4338.0,
+          "last": 4338.0,
+          "last_minus_first": 0.0
+        }
+      },
+      "missing_columns": []
+    }
+  ],
+  "limits": [
+    "Initial exclusion is a frame count, not a duration or shader-completion guarantee.",
+    "No FPS gain is inferred. Empty vegetation and restored vegetation perform different work.",
+    "A ForceLOD=0/auto comparison requires the same restored scene, camera, settings and warmed state.",
+    "NullRHI runs are functional tests, not rendered performance evidence.",
+    "GPU timings include asynchronous measurements; missing/zero GPU samples are excluded and counted.",
+    "RenderThreadTime may include GPU synchronization waits; RHI primitives include multiple passes.",
+    "PhysicalUsedMB is process resident memory on this Mac; VirtualUsedMB is address-space usage, not RAM.",
+    "MemoryFreeMB is system available memory. None of these is dedicated VRAM usage.",
+    "A short first-to-last memory delta is not evidence of a leak or eight-hour stability.",
+    "targetframerate is profiler metadata, not measured FPS or proof of an active frame-rate cap."
+  ]
+}

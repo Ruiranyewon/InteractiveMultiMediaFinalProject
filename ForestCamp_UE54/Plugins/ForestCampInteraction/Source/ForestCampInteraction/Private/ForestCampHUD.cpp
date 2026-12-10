@@ -1,5 +1,7 @@
 #include "ForestCampInteraction.h"
 #include "ForestCampNight.h"
+#include "ForestCampConstellations.h"
+#include "ForestCampVisitorStars.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -13,16 +15,50 @@ void AFCInteractionHUD::DrawHUD()
     for(TActorIterator<AForestCampInteractionDirector> It(GetWorld());It;++It){D=*It;break;}
     if(!D)return;
     const float W=Canvas->SizeX,H=Canvas->SizeY;
-    const float S=FMath::Clamp(W/1600.f,.72f,1.25f);
+    float S=FMath::Clamp(W/1600.f,.72f,1.25f);
     auto Text=[&](const FString& T,float X,float Y,FLinearColor C=FLinearColor::White,float Scale=1.f){DrawText(T,C,X,Y,GEngine->GetMediumFont(),S*Scale,false);};
     const bool IsLake=!D->bBaseCamp&&D->bEnableLakeFishing;
-    const float PanelX=18.f;
-    DrawRect(FLinearColor(.015,.025,.025,.87),PanelX,18,610*S,140*S);
-    Text(D->bUseOSC?TEXT("FOREST CAMP  /  OSC HAND INPUT"):TEXT("FOREST CAMP  /  MOUSE HAND TEST"),PanelX+12,28,FLinearColor(.8,1,.9),1.1);
+    const bool IsHill=!D->bBaseCamp&&D->bEnableHillExperience;
+    const bool IsHillSky=IsHill&&D->HillView==EFCHillView::Sky;
+    if(IsHillSky)S=FMath::Clamp(W/1600.f,.30f,1.25f);
+    if(IsHillSky){
+        const auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>();
+        DrawHillConstellationSky(this,Canvas,GetGameInstance()->GetSubsystem<UFCHillConstellations>(),Clock&&Clock->bStarted?Clock->GetVirtualHour():22.0,D->HillPolarisScreenPosition,D->HillReturnScreenRect);
+        // Visitor stars from the web share the same Polaris and exhibition-clock rotation.
+        DrawHillVisitorStars(Canvas,GetGameInstance()->GetSubsystem<UFCVisitorStars>(),D->MakeVisitorStarSkyParams(FVector2D(W,H)),D->ShownVisitorStarId);
+    }
+    // Soft white glow on the currently aimable Hill target (no visitor-facing words).
+    if(IsHill&&D->bHillHighlightActive){
+        const FVector4 R=D->HillHighlightRect;
+        const FVector2D C((R.X+R.Z)*.5f*W,(R.Y+R.W)*.5f*H);
+        const float Spread=FMath::Clamp(D->HillHighlightSpread,1.f,3.f);
+        const FVector2D Radius(FMath::Max(34.f*S,(R.Z-R.X)*.5f*W*Spread),FMath::Max(34.f*S,(R.W-R.Y)*.5f*H*Spread));
+        const float Pulse=.82f+.18f*FMath::Sin(GetWorld()->GetRealTimeSeconds()*3.2f);
+        // HillHighlightStrength is the peak opacity (default 10%): pulse and hold progress stay at or below it,
+        // so the glow never turns into a milky haze over the scene.
+        const float Strength=FMath::Clamp(D->HillHighlightStrength,0.f,1.f)*Pulse*(.85f+.15f*FMath::Clamp(D->HillSelectionProgress,0.f,1.f));
+        FLinearColor G=D->HillHighlightColor;G.A=FMath::Clamp(Strength,0.f,1.f);
+        // In the sky, keep the hover halo faint and warm so the red stars stay the focus.
+        if(D->HillHighlightTarget==3){G=FLinearColor(1.f,.62f,.56f,FMath::Clamp(Strength,0.f,1.f));}
+        if(D->HillHighlightTarget>=AForestCampInteractionDirector::HillVisitorStarTargetBase){
+            const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>();const int32 Index=D->HillHighlightTarget-AForestCampInteractionDirector::HillVisitorStarTargetBase;
+            const FLinearColor StarColor=Stars&&Stars->GetStars().IsValidIndex(Index)?Stars->GetStars()[Index].Color:FLinearColor::White;
+            G=FLinearColor(StarColor.R,StarColor.G,StarColor.B,FMath::Clamp(Strength,0.f,1.f));
+        }
+        DrawHillSoftGlow(Canvas,C,Radius,G);
+    }
+    const float PanelX=IsHillSky?FMath::Max(18.f,W-18.f-610*S):18.f;
+    DrawRect(FLinearColor(.015,.025,.025,IsHillSky?.64f:.87f),PanelX,18,610*S,140*S);
+    Text((IsHillSky?FString(TEXT("HILL SKY  /  ")):FString(TEXT("FOREST CAMP  /  ")))+(D->bUseOSC?TEXT("OSC HAND INPUT"):TEXT("MOUSE HAND TEST")),PanelX+12,IsHillSky?18+10*S:28,FLinearColor(.8,1,.9),1.1);
     for(int32 I=0;I<D->Hands.Num();++I){const auto& V=D->Hands[I];FLinearColor C=I==0?FLinearColor(.1,.85,1):FLinearColor(1,.25,.6);
-        Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,(65+I*48)*S,C);
+        Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,IsHillSky?18+(47+I*48)*S:(65+I*48)*S,C);
         const FString HandHint=D->IsHandAwaitingRelease(I)?TEXT("Open hand to continue"):(IsLake&&D->HeldFishHand==I?TEXT("Holding: freshwater fish"):(D->Items.IsValidIndex(V.HeldItem)?TEXT("Holding: ")+D->Items[V.HeldItem].DisplayName:TEXT("Holding: --")));
-        Text(HandHint,PanelX+29,(87+I*48)*S,C,.82);
+        Text(HandHint,PanelX+29,IsHillSky?18+(69+I*48)*S:(87+I*48)*S,C,.82);
+    }
+    if(IsHillSky)if(const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>()){
+        // Operator-only feed health line under the hand panel (not a visitor caption).
+        DrawRect(FLinearColor(.015,.025,.025,.55f),PanelX,18+140*S+6,610*S,26*S);
+        Text(FString::Printf(TEXT("WEB STARS %d  |  %s"),Stars->GetStarCount(),*Stars->GetFeedStatus()),PanelX+12,18+140*S+10,FLinearColor(.7,.8,.95),.72);
     }
     if(D->bBaseCamp){DrawRect(FLinearColor(.015,.025,.025,.87),W-260*S,18,242*S,104*S);
         Text(TEXT("CAMPFIRE"),W-246*S,28,FLinearColor(1,.85,.5));
@@ -145,24 +181,118 @@ void AFCInteractionHUD::DrawHUD()
             }
         }
     }
+    if(IsHill){
+        const FString ViewName=D->HillView==EFCHillView::Entry?TEXT("ENTRY"):D->HillView==EFCHillView::Deck?TEXT("DECK"):TEXT("SKY");
+        const float Y=18+140*S+12;
+        if(!IsHillSky){
+            DrawRect(FLinearColor(.012,.025,.05,.88),PanelX,Y,440*S,65*S);
+            Text(TEXT("HILL / ")+ViewName+(D->bHillTransitioning?TEXT(" / MOVING"):TEXT("")),PanelX+12,Y+10,FLinearColor(.7,.86,1),1.05);
+            Text(D->bHillTransitioning?TEXT("Open your hand after the view settles."):TEXT("Aim at a target and hold grab to choose."),PanelX+12,Y+36*S,FLinearColor(.88,.93,1),.82);
+        }
+        // Floating target captions (DECK / TELESCOPE / STAIRS) were removed: the glow above
+        // appears only while a hand is over an interactable target.
+        if(D->HillView==EFCHillView::Sky){
+            const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y0=R.Y*H,RW=(R.Z-R.X)*W,RH=(R.W-R.Y)*H;
+            // An irregular six-star asterism, kept in screen space independently of celestial rotation.
+            const float GW=FMath::Min(RW,RH*1.75f),GH=GW*.55f,GX=X+(RW-GW)*.5f;
+            const FVector2D Shape[]={FVector2D(.13,.50),FVector2D(.40,.04),FVector2D(.38,.96),FVector2D(.47,.48),FVector2D(.70,.40),FVector2D(.90,.25)};
+            FVector2D P[6];for(int32 I=0;I<6;++I)P[I]=FVector2D(GX+Shape[I].X*GW,Y0+(RH-GH)*.5f+Shape[I].Y*GH);
+            bool Hover=false;for(const auto& Hand:D->Hands)if(Hand.bTracked&&Hand.Sample.X>=R.X&&Hand.Sample.X<=R.Z&&Hand.Sample.Y>=R.Y&&Hand.Sample.Y<=R.W)Hover=true;
+            // Red "back" asterism in the night-sky mood: small twinkling red stars joined by a
+            // faint trail of red star dust (no caption, no hard lines). Brighter while hovered.
+            const float Now=GetWorld()->GetRealTimeSeconds();
+            const FLinearColor C=Hover?FLinearColor(1,.32,.28,1):FLinearColor(1,.10,.08,1);
+            const float StarScale=FMath::Clamp(D->HillReturnArrowStarScale,.5f,4.f);
+            DrawHillSoftGlow(Canvas,FVector2D(GX+GW*.5f,Y0+RH*.5f),FVector2D(GW*.62f,GH*.85f),FLinearColor(C.R,C.G*.6f,C.B*.6f,Hover?.20f:.11f));
+            static const int32 Pairs[][2]={{0,1},{0,2},{0,3},{3,4},{4,5}};
+            FRandomStream Dust(91731);
+            for(const auto& Pair:Pairs){
+                const FVector2D A=P[Pair[0]],B=P[Pair[1]],Side=FVector2D(-(B-A).Y,(B-A).X).GetSafeNormal();
+                for(int32 K=1;K<12;++K){
+                    const float T=K/12.f+Dust.FRandRange(-.03f,.03f);
+                    const FVector2D Q=FMath::Lerp(A,B,T)+Side*Dust.FRandRange(-2.2f,2.2f)*S;
+                    const float Tw=.55f+.45f*FMath::Sin(Now*(1.6f+Dust.FRand())+Dust.FRandRange(0,6.28f));
+                    DrawHillSkyStar(Canvas,Q,Dust.FRandRange(.45f,.85f)*S,FLinearColor(C.R,C.G,C.B,(.35f+.4f*Tw)*(Hover?1.f:.85f)));
+                }
+            }
+            for(int32 I=0;I<6;++I){
+                const float Tw=.5f+.5f*FMath::Sin(Now*(1.7f+.23f*I)+I*1.9f);
+                const float Rad=(I==0?2.6f:1.9f)*S*StarScale*(.92f+.12f*Tw);
+                DrawHillSparkleStar(Canvas,P[I],Rad,C,Rad*(3.0f+2.2f*Tw),.18f*I);
+            }
+        }
+    }
     const FString Controls=TEXT("TAB hand  |  Mouse X/Y  |  Wheel depth  |  LMB hold / release  |  G latch grip");
-    DrawRect(FLinearColor(.015,.025,.025,.88),W*.12,H-95*S,W*.76,83*S);
-    Text(Controls,W*.14,H-86*S,FLinearColor(.9,.96,.95),.9);
-    Text(IsLake?TEXT("Arrows: rod pitch / roll | Z/X: yaw | HOME: zero | RMB: look | E: stand | F2/F3: hand/rod OSC"):TEXT("WASD walk | Hold RMB: look | Hold grab on CHAIR: sit | E: stand | R reset | F2 mouse / OSC"),W*.14,H-61*S,FLinearColor(.7,.8,.78),.82);
+    if(!IsHillSky){
+        DrawRect(FLinearColor(.015,.025,.025,.88),W*.12,H-95*S,W*.76,83*S);
+        Text(Controls,W*.14,H-86*S,FLinearColor(.9,.96,.95),.9);
+        Text(IsHill?TEXT("Hold grab: DECK / TELESCOPE / RETURN | F2: hand OSC | E: Hill entry"):IsLake?TEXT("Arrows: rod pitch / roll | Z/X: yaw | HOME: zero | RMB: look | E: stand | F2/F3: hand/rod OSC"):TEXT("WASD walk | Hold RMB: look | Hold grab on CHAIR: sit | E: stand | R reset | F2 mouse / OSC"),W*.14,H-61*S,FLinearColor(.7,.8,.78),.82);
+    }else{
+        DrawRect(FLinearColor(.008,.015,.034,.65),W*.12,H-62*S,W*.76,50*S);
+        Text(TEXT("TAB hand | Mouse X/Y | Wheel depth | LMB hold/release | G latch | F2 OSC | E entry"),W*.14,H-54*S,FLinearColor(.7,.78,.88),.82);
+    }
     FString Hint=D->HoverLabel.IsEmpty()?D->Status:D->HoverLabel;
+    if(IsHill&&D->HoverLabel.IsEmpty())Hint=D->HillHint;
     if(IsLake&&D->bSeated&&D->HoverLabel.IsEmpty())Hint=TEXT("Rod posture chooses release or storage. Use STOP FISHING to return to the Lake entry.");
     if(Hint.IsEmpty()){
         if(!D->bSeated)Hint=IsLake?TEXT("Hold grab on the CHAIR to fish, or the BASE sign to return."):TEXT("Move near the chair, aim a hand at it, then hold grab to sit.");
         else Hint=D->bBaseCamp?TEXT("Grab firewood / powder, or hold grab on a sign to travel."):TEXT("Aim an empty hand at the return sign and hold grab to travel.");
     }
-    Text(Hint,W*.14,H-36*S,FLinearColor(1,.86,.45),.9);
+    Text(Hint,W*.14,H-(IsHillSky?31:36)*S,FLinearColor(1,.86,.45),IsHillSky?.82f:.9f);
     const bool TravelHold=D->TravelProgress>0;
-    const float Progress=TravelHold?D->TravelProgress:D->SeatProgress;
-    if(Progress>0){DrawRect(FLinearColor(.04,.05,.05,.9),W*.35,H*.45,W*.30,18);DrawRect(FLinearColor(.3,1,.65),W*.35,H*.45,W*.30*Progress,18);Text(TravelHold?(IsLake&&!D->bSeated?TEXT("Hold to return to Base..."):TEXT("Hold to travel...")):TEXT("Hold to sit..."),W*.43,H*.45-25);}
+    const float Progress=TravelHold?D->TravelProgress:IsHill?D->HillSelectionProgress:D->SeatProgress;
+    if(Progress>0){
+        if(IsHillSky&&D->HillHighlightTarget>=AForestCampInteractionDirector::HillVisitorStarTargetBase&&D->bHillHighlightActive){
+            const FVector4 R=D->HillHighlightRect;const float X=R.X*W,Y=R.W*H+10*S,Width=FMath::Max(40.f*S,float((R.Z-R.X)*W));
+            DrawRect(FLinearColor(.03,.04,.09,.9),X,Y,Width,4*S);DrawRect(FLinearColor(.85,.92,1),X,Y,Width*Progress,4*S);
+        }else if(IsHillSky){const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y=R.W*H+15*S,Width=(R.Z-R.X)*W;
+            DrawRect(FLinearColor(.09,.025,.045,.9),X,Y,Width,4*S);DrawRect(FLinearColor(1,.38,.45),X,Y,Width*Progress,4*S);
+        }else{DrawRect(FLinearColor(.04,.05,.05,.9),W*.35,H*.45,W*.30,18);DrawRect(FLinearColor(.3,1,.65),W*.35,H*.45,W*.30*Progress,18);Text(TravelHold?(IsLake&&!D->bSeated?TEXT("Hold to return to Base..."):TEXT("Hold to travel...")):(IsHill?TEXT("Hold to choose..."):TEXT("Hold to sit...")),W*.43,H*.45-25);}
+    }
     if(D->bSeated)Text(TEXT("SEATED"),W*.48,24,FLinearColor(.7,1,.8));
     if(auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>())if(Clock->bStarted){
         const FString Label=(Clock->IsNextDay()?TEXT("DAY +1  "):TEXT("NIGHT  "))+Clock->GetTimeLabel()+(Clock->bPreviewMode?TEXT("  PREVIEW"):TEXT(""));
-        Text(Label,W*.46,54,FLinearColor(.75,.85,1),1.05);
+        Text(Label,W*(IsHillSky?.36f:.46f),IsHillSky?24:54,FLinearColor(.75,.85,1),1.05);
+    }
+    // Visitor star card: the star's name and message for VisitorStarMessageSeconds (default 45 s).
+    if(IsHillSky&&!D->ShownVisitorStarId.IsEmpty()){
+        const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>();
+        const int32 Index=Stars?Stars->FindStarIndex(D->ShownVisitorStarId):INDEX_NONE;
+        if(Index!=INDEX_NONE){
+            const FFCVisitorStar& Star=Stars->GetStars()[Index];
+            const FVector2D P=ProjectVisitorStar(Star.WebPosition,D->MakeVisitorStarSkyParams(FVector2D(W,H)));
+            const float Total=FMath::Max(1.f,D->VisitorStarMessageSeconds),Left=D->VisitorStarMessageRemaining,Shown=Total-Left;
+            const float Fade=FMath::Clamp(FMath::Min(Shown/.5f,Left/1.5f),0.f,1.f);
+            UFont* Font=GEngine->GetMediumFont();
+            const float CardW=FMath::Min(W*.30f,520.f*S),Pad=16*S,NameScale=1.25f,BodyScale=.98f;
+            // Character-level wrap: Korean messages may contain long runs without spaces.
+            TArray<FString> Lines;FString Line;
+            for(const TCHAR C:Star.Message){
+                const FString Candidate=Line+C;float TW=0,TH=0;GetTextSize(Candidate,TW,TH,Font,S*BodyScale);
+                if(TW>CardW-2*Pad&&!Line.IsEmpty()){
+                    int32 Space=INDEX_NONE;Line.FindLastChar(TEXT(' '),Space);
+                    if(Space>Line.Len()/2){Lines.Add(Line.Left(Space));Line=Line.Mid(Space+1)+C;}else{Lines.Add(Line);Line=FString()+C;}
+                    Line.TrimStartInline();
+                }else Line=Candidate;
+            }
+            if(!Line.IsEmpty())Lines.Add(Line);
+            float NW=0,NH=0,LW=0,LH=0;GetTextSize(Star.Name,NW,NH,Font,S*NameScale);GetTextSize(TEXT("Ag"),LW,LH,Font,S*BodyScale);
+            const float CardH=Pad*2+NH+(Lines.IsEmpty()?0.f:8*S+Lines.Num()*(LH+4*S));
+            // Beside the star, flipped/clamped to stay on screen and clear of the operator panel.
+            float CX=P.X+28*S,CY=P.Y-CardH*.5f;
+            if(CX+CardW>W-16*S)CX=P.X-28*S-CardW;
+            CX=FMath::Clamp(CX,16.f*S,W-CardW-16*S);CY=FMath::Clamp(CY,180.f*S,H-CardH-80*S);
+            const FLinearColor StarColor=Star.Color;
+            DrawRect(FLinearColor(.01f,.015f,.04f,.80f*Fade),CX,CY,CardW,CardH);
+            DrawRect(FLinearColor(StarColor.R,StarColor.G,StarColor.B,.9f*Fade),CX,CY,3*S,CardH);
+            const FVector2D Anchor(CX<P.X?CX+CardW:CX,FMath::Clamp(float(P.Y),CY+8*S,CY+CardH-8*S));
+            DrawLine(P.X,P.Y,Anchor.X,Anchor.Y,FLinearColor(StarColor.R,StarColor.G,StarColor.B,.35f*Fade),1.2f*S);
+            DrawText(Star.Name,FLinearColor(StarColor.R,StarColor.G,StarColor.B,Fade),CX+Pad,CY+Pad,Font,S*NameScale,false);
+            float TextY=CY+Pad+NH+8*S;
+            for(const FString& Row:Lines){DrawText(Row,FLinearColor(.93f,.95f,1.f,Fade),CX+Pad,TextY,Font,S*BodyScale,false);TextY+=LH+4*S;}
+            // Thin countdown line so the operator can see when the card will close.
+            DrawRect(FLinearColor(StarColor.R,StarColor.G,StarColor.B,.45f*Fade),CX,CY+CardH-2*S,CardW*FMath::Clamp(Left/Total,0.f,1.f),2*S);
+        }
     }
     // Hand cursors last, so they sit above every panel. Fixed screen size:
     // an outlined ring while the hand is open, a filled disc while gripping.
