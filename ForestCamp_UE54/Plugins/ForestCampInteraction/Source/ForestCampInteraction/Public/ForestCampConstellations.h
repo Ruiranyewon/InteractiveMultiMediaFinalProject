@@ -76,6 +76,10 @@ FORESTCAMPINTERACTION_API FVector2D ProjectHillSkyPoint(FVector2D BaseNormalized
 FORESTCAMPINTERACTION_API void DrawHillSkyStar(UCanvas* Canvas, FVector2D Pixel, float Radius, FLinearColor Color);
 /** A translucent connection quad; unlike canvas line primitives, it preserves Color.A. */
 FORESTCAMPINTERACTION_API void DrawHillSkyConnection(UCanvas* Canvas, FVector2D A, FVector2D B, float Width, FLinearColor Color);
+/** Hazy elliptical white/colored halo used as the Hill interaction affordance. */
+/** A star with a soft core and thin tapering glint rays (twinkle look). */
+FORESTCAMPINTERACTION_API void DrawHillSparkleStar(UCanvas* Canvas, FVector2D Pixel, float Radius, FLinearColor Color, float RayLength, float Angle);
+FORESTCAMPINTERACTION_API void DrawHillSoftGlow(UCanvas* Canvas, FVector2D Center, FVector2D Radius, FLinearColor Color);
 /** Call only in Sky DrawHUD, before controls. The opaque background hides the world;
  * all celestial geometry shares the exhibition clock and excludes the fixed return target.
  */

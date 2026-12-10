@@ -100,13 +100,36 @@ int32 AForestCampInteractionDirector::FindHillTarget(int32 Hand)const
     return INDEX_NONE;
 }
 
+void AForestCampInteractionDirector::UpdateHillHighlight(int32 Target)
+{
+    bHillHighlightActive=false;HillHighlightTarget=INDEX_NONE;HillHighlightRect=FVector4(0,0,0,0);
+    if(!bEnableHillExperience||bBaseCamp||!bHillInitialized||bHillTransitioning||bTravelling)return;
+    FVector4 Rect;
+    if(Target==3){Rect=HillReturnScreenRect;HillHighlightTarget=3;bHillHighlightActive=true;HillHighlightRect=Rect;return;}
+    AActor* Targets[3]={HillDeckTarget.Get(),HillTelescopeTarget.Get(),HillStairsTarget.Get()};
+    if(Target>=0&&Target<3){
+        // The deck selection volume is a thin floor marker: glow around the visible deck instead.
+        AActor* Visual=Targets[Target];
+        if(Visual&&GetHillTargetScreenRect(Visual,Rect)){HillHighlightTarget=Target;bHillHighlightActive=true;HillHighlightRect=Rect;}
+        return;
+    }
+    if(HillView!=EFCHillView::Entry)return;
+    for(int32 Index=0;Index<Hands.Num();++Index){
+        if(!Hands[Index].bTracked||Hands[Index].HeldItem!=INDEX_NONE)continue;
+        const int32 Sign=FindSign(Index);if(!TravelSigns.IsValidIndex(Sign)||!IsValid(TravelSigns[Sign].SignActor))continue;
+        FVector C,E;TravelSigns[Sign].SignActor->GetActorBounds(false,C,E);
+        if(ProjectLakeBounds(C,E,Rect)){HillHighlightTarget=4;bHillHighlightActive=true;HillHighlightRect=Rect;}
+        return;
+    }
+}
+
 void AForestCampInteractionDirector::UpdateHillExperience(float Dt)
 {
-    if(!bEnableHillExperience||bBaseCamp){SetHillSkyWorldRendering(false);return;}
-    if(!bHillInitialized||bTravelling)return;
+    if(!bEnableHillExperience||bBaseCamp){SetHillSkyWorldRendering(false);bHillHighlightActive=false;return;}
+    if(!bHillInitialized||bTravelling){bHillHighlightActive=false;return;}
     SetHillSkyWorldRendering(HillView==EFCHillView::Sky && bHillSuppressWorldRendering);
     if(bHillTransitioning){
-        ResetHillSelection();
+        ResetHillSelection();bHillHighlightActive=false;HillHighlightTarget=INDEX_NONE;
         if(GetWorld()->GetTimeSeconds()>=HillTransitionEndsAt){bHillTransitioning=false;ResetHandActionGate();}
         return;
     }
@@ -120,6 +143,7 @@ void AForestCampInteractionDirector::UpdateHillExperience(float Dt)
         const TCHAR* Names[]={TEXT("DECK"),TEXT("TELESCOPE"),TEXT("STAIRS / ENTRY"),TEXT("RED ARROW / DECK")};
         HoverLabel=FString(Names[Target])+(IsHandAwaitingRelease(Hand)?TEXT(" | open your hand first"):TEXT(" | hold grab to choose"));
     }
+    UpdateHillHighlight(Target);
     if(Target!=PendingHillTarget||Hand!=PendingHillHand||!Closed){HillHoldTimer=0;PendingHillTarget=Target;PendingHillHand=Hand;}
     if(Target!=INDEX_NONE&&Closed)HillHoldTimer+=FMath::Max(0.f,Dt);
     const float Hold=FMath::IsFinite(HillHoldSeconds)?FMath::Max(.2f,HillHoldSeconds):.9f;
