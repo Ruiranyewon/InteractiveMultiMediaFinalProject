@@ -235,7 +235,7 @@ public:
 
     // Visitor stars from the campealing web page (GET /api/stars). Operator-tunable without code changes.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ToolTip="Poll the web star API. -ForestCampStarFeed=<url|off> on the command line overrides this and the URL.")) bool bPollVisitorStars = true;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars") FString VisitorStarFeedUrl = TEXT("http://127.0.0.1:3000/api/stars");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars") FString VisitorStarFeedUrl = TEXT("https://campealing-gucz.vercel.app/api/stars");
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="1", ClampMax="600", Units="s")) float VisitorStarPollSeconds = 5.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.05", ClampMax="2", ToolTip="Distance from Polaris to the web canvas top/bottom edge, as a fraction of the shorter screen side.")) float VisitorStarSkyRadius = .42f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.2", ClampMax="5", ToolTip="Web placement canvas width / height. Phone layout is about 1.15.")) float VisitorStarWebAspect = 1.15f;

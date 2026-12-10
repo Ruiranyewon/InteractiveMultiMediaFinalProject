@@ -51,7 +51,7 @@ UE (모든 레벨의 Director가 같은 설정 전달) ──GET 5초마다─�
 | 속성 | 기본값 | 설명 |
 |---|---|---|
 | `bPollVisitorStars` | true | 웹 폴링 켜기 |
-| `VisitorStarFeedUrl` | `http://127.0.0.1:3000/api/stars` | 전시 PC에서 `npm run dev`/`npm start`로 띄운 로컬 웹 기준. Vercel 배포를 쓰면 `https://<배포주소>/api/stars` |
+| `VisitorStarFeedUrl` | `https://campealing-gucz.vercel.app/api/stars` | Vercel 배포 사이트 기준(QR 사이트와 같은 Supabase 데이터). 로컬 웹(`npm run dev`, `.env.local` 필요)을 쓰면 `http://127.0.0.1:3000/api/stars`로 바꾸거나 `-ForestCampStarFeed=<url>`로 실행 |
 | `VisitorStarPollSeconds` | 5 | 폴링 주기(초) |
 | `VisitorStarSkyRadius` | 0.42 | 북극성→웹 캔버스 위/아래 끝 거리(화면 짧은 변 비율) |
 | `VisitorStarWebAspect` | 1.15 | 웹 캔버스 가로/세로 비(휴대폰 기준) |
