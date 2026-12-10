@@ -18,6 +18,7 @@ class UMaterialInstanceDynamic;
 class AForestCampCooler;
 class ACameraActor;
 class UGameViewportClient;
+struct FFCVisitorStarSkyParams;
 
 UENUM(BlueprintType)
 enum class EFCHillView : uint8 { Entry, Deck, Sky };
@@ -210,6 +211,25 @@ public:
     UFUNCTION(BlueprintCallable, Category="Hill|Actions") void ReturnHillToEntry();
     UFUNCTION(BlueprintPure, Category="Hill|Selection") bool GetHillTargetScreenRect(AActor* Target, FVector4& OutRect) const;
 
+    // Visitor stars from the campealing web page (GET /api/stars). Operator-tunable without code changes.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ToolTip="Poll the web star API. -ForestCampStarFeed=<url|off> on the command line overrides this and the URL.")) bool bPollVisitorStars = true;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars") FString VisitorStarFeedUrl = TEXT("http://127.0.0.1:3000/api/stars");
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="1", ClampMax="600", Units="s")) float VisitorStarPollSeconds = 5.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.05", ClampMax="2", ToolTip="Distance from Polaris to the web canvas top/bottom edge, as a fraction of the shorter screen side.")) float VisitorStarSkyRadius = .42f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.2", ClampMax="5", ToolTip="Web placement canvas width / height. Phone layout is about 1.15.")) float VisitorStarWebAspect = 1.15f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.2", ClampMax="5")) float VisitorStarSizeScale = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0.005", ClampMax="0.2", ToolTip="Hand pick radius around a star, as a fraction of the shorter screen side.")) float VisitorStarPickRadius = .035f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="1", ClampMax="600", Units="s")) float VisitorStarMessageSeconds = 45.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|VisitorStars", meta=(ClampMin="0", ClampMax="500")) int32 MaxVisibleVisitorStars = 120;
+    /** Id of the visitor star whose name/message is currently shown (empty when none). */
+    UPROPERTY(BlueprintReadOnly, Category="Hill|VisitorStars") FString ShownVisitorStarId;
+    UPROPERTY(BlueprintReadOnly, Category="Hill|VisitorStars") float VisitorStarMessageRemaining = 0.f;
+    UFUNCTION(BlueprintCallable, Category="Hill|VisitorStars") void ShowVisitorStarMessage(const FString& StarId);
+    UFUNCTION(BlueprintCallable, Category="Hill|VisitorStars") void HideVisitorStarMessage();
+    /** Visitor-star placement for the current viewport/clock, shared by HUD drawing and hand picking. */
+    FFCVisitorStarSkyParams MakeVisitorStarSkyParams(FVector2D Viewport) const;
+    static constexpr int32 HillVisitorStarTargetBase = 100;
+
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") TArray<FFCHandState> Hands;
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 ActiveHand = 1;
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 Fuel = 0;
@@ -363,6 +383,13 @@ private:
     void TickHillSkyReview(float Dt);
     void TickHillLayoutReview(float Dt);
     void UpdateHillHighlight(int32 Target);
+    int32 FindVisitorStarTarget(int32 Hand) const;
+    void UpdateVisitorStarMessage(float Dt);
+    void ConfigureVisitorStarFeed();
+    void StartVisitorStarTest();
+    void TickVisitorStarTest(float Dt);
+    bool bVisitorStarTestRunning = false;
+    double VisitorStarMessageEndsAt = 0;
     void TestCheck(const FString& Name, bool bPassed);
     void TestHandAtWorld(int32 Hand,const FVector& World,bool Grip);
 };

@@ -23,6 +23,7 @@ https://campealing-gucz.vercel.app/api/stars
 | y | number | 세로 위치 (0~100) |
 | color | string | 별 색상 (HEX) |
 | size | number | 별 크기 |
+| message | string \| null | 별에게 남기는 한마디 (최대 50자) |
 | created_at | string | 생성 시간 |
 
 ## 4. 응답 예시
@@ -35,6 +36,7 @@ https://campealing-gucz.vercel.app/api/stars
     "y": 78.90,
     "color": "#D6C5FF",
     "size": 4,
+    "message": "오늘 밤의 작은 빛",
     "created_at": "2026-12-04T06:33:08.505151+00:00"
   }
 ]
@@ -53,3 +55,4 @@ https://campealing-gucz.vercel.app/api/stars
 - 실제 언리얼 공간 좌표로 변환하는 과정이 필요하다.
 - API는 현재 등록된 별 데이터를 읽기 전용으로 제공한다.
 - 별 데이터가 추가되면 API 응답에도 반영된다.
+- Unreal Hill은 이 주소를 5초마다 읽어 Sky 화면에 별을 띄운다. 연동 규칙: `ForestCamp_UE54/Docs/WEB_STAR_BRIDGE_2026-12-10.md`.

@@ -1,5 +1,6 @@
 #include "ForestCampInteraction.h"
 #include "ForestCampConstellations.h"
+#include "ForestCampVisitorStars.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
@@ -94,6 +95,8 @@ void AForestCampInteractionDirector::BeginPlay()
         for(AActor* A:OldFireLights)if(A){A->SetActorHiddenInGame(true);TArray<ULightComponent*> C;A->GetComponents(C);for(auto* L:C)L->SetVisibility(false);}
     }
     InitializeLakeFishing();
+    // Every level's Director configures the shared feed, so stars arriving anywhere are kept for Hill.
+    ConfigureVisitorStarFeed();
     bool StartOSC=bUseOSC,StartGyroOSC=bUseGyroOSC;
     if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){
         if(S->bInputModeInitialized)StartOSC=S->bOSCInputEnabled;
@@ -127,12 +130,13 @@ void AForestCampInteractionDirector::InitializePlayer()
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampLakeFishingTest")))StartLakeFishingTest();
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampReturnTest")))StartReturnTest();
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampHillTest")))StartHillTest();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampVisitorStarTest")))StartVisitorStarTest();
 }
 
 void AForestCampInteractionDirector::Tick(float Dt)
 {
     Super::Tick(Dt);if(!bReady)InitializePlayer();if(!PC||!Player||bTravelling)return;
-    if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning&&!bHillTestRunning&&!bHillLayoutReviewRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
+    if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning&&!bHillTestRunning&&!bHillLayoutReviewRunning&&!bVisitorStarTestRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
     if(bSeated)AnchorSeatedCamera();
     UpdateHands(Dt);UpdateFire(Dt);UpdateSeatSelection(Dt);UpdateLakeFishing(Dt);UpdateHillExperience(Dt);UpdateTravel(Dt);
     TickHillSkyReview(Dt);
@@ -146,6 +150,7 @@ void AForestCampInteractionDirector::Tick(float Dt)
     if(bLakeFishingTestRunning)TickLakeFishingTest();
     if(bReturnTestRunning)TickReturnTest(Dt);
     if(bHillTestRunning)TickHillTest(Dt);
+    if(bVisitorStarTestRunning)TickVisitorStarTest(Dt);
     if(ReviewStart>=0){
         const double Elapsed=Now-ReviewStart;
         if(ReviewStage==0&&Elapsed>6){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ForestCamp/Review_Teal_Fuel3.png"),true,false);ReviewStage=1;}
@@ -575,6 +580,17 @@ void AForestCampInteractionDirector::OnOSC(const FOSCMessage& M,const FString& I
             const EFCConstellationResult Result=Store->ReceiveConstellationJson(Json,Reason);
             Say(Result==EFCConstellationResult::Accepted?TEXT("Constellation received and saved."):
                 Result==EFCConstellationResult::Duplicate?TEXT("This constellation is already saved."):TEXT("Constellation was not accepted. Check the sender data."),4);
+        }
+        return;
+    }
+    if(Address==TEXT("/forestcamp/star")){
+        // Optional bridge path (e.g. TouchDesigner): one JSON string holding a star object
+        // or an array of /api/stars records. Upserts only; the HTTP feed remains the snapshot source.
+        if(!bReceiveConstellationsOSC)return;
+        FString Json,Reason;if(ArgumentTag(0)!='s'||!UOSCManager::GetString(M,0,Json))return;
+        if(auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>()){
+            const int32 Count=Stars->ReceiveStarsJson(Json,false,Reason);
+            if(Count<0)UE_LOG(LogTemp,Warning,TEXT("ForestCamp visitor star OSC rejected: %s"),*Reason);
         }
         return;
     }

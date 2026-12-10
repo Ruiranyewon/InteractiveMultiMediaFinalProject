@@ -1,4 +1,7 @@
 #include "ForestCampInteraction.h"
+#include "ForestCampConstellations.h"
+#include "ForestCampNight.h"
+#include "ForestCampVisitorStars.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -42,6 +45,7 @@ void AForestCampInteractionDirector::SetHillView(EFCHillView NewView,bool bImmed
         Camera->SetActorTransform(HillSavedDeckTransform);
         Camera->GetCameraComponent()->SetFieldOfView(HillSavedDeckFOV);
     }
+    if(NewView!=EFCHillView::Sky)HideVisitorStarMessage();
     ResetHandActionGate();HillView=NewView;
     SetHillSkyWorldRendering(NewView==EFCHillView::Sky && bHillSuppressWorldRendering);
     const float Blend=bImmediate?0.f:(FMath::IsFinite(HillTransitionSeconds)?FMath::Clamp(HillTransitionSeconds,0.f,3.f):.6f);
@@ -50,7 +54,7 @@ void AForestCampInteractionDirector::SetHillView(EFCHillView NewView,bool bImmed
     if(PC->PlayerCameraManager)PC->PlayerCameraManager->UpdateCamera(0);
     HillHint=NewView==EFCHillView::Entry?TEXT("Choose the DECK to observe, or the BASE sign to return."):
         NewView==EFCHillView::Deck?TEXT("Choose the TELESCOPE for the sky, or the STAIRS for the entry."):
-        TEXT("Enjoy the shared constellations. Hold the red arrow to return to the deck.");
+        TEXT("Hold a visitor star to read it. Hold the red arrow to return to the deck.");
     Say(TEXT("View changed. Open your hand before making another selection."),4);
 }
 
@@ -84,7 +88,8 @@ bool AForestCampInteractionDirector::GetHillTargetScreenRect(AActor* Target,FVec
 int32 AForestCampInteractionDirector::FindHillTarget(int32 Hand)const
 {
     if(!bEnableHillExperience||bBaseCamp||!bHillInitialized||bHillTransitioning||bTravelling||!Hands.IsValidIndex(Hand)||!Hands[Hand].bTracked)return INDEX_NONE;
-    if(HillView==EFCHillView::Sky)return IsHandInLakeRect(Hand,HillReturnScreenRect)?3:INDEX_NONE;
+    // The fixed red return asterism always wins; visitor stars are hidden from its area.
+    if(HillView==EFCHillView::Sky)return IsHandInLakeRect(Hand,HillReturnScreenRect)?3:FindVisitorStarTarget(Hand);
     if(HillView==EFCHillView::Entry&&FindSign(Hand)!=INDEX_NONE)return INDEX_NONE;
     AActor* Targets[3]={HillDeckTarget.Get(),HillTelescopeTarget.Get(),HillStairsTarget.Get()};
     for(int32 Index=0;Index<3;++Index){
@@ -99,6 +104,20 @@ void AForestCampInteractionDirector::UpdateHillHighlight(int32 Target)
     bHillHighlightActive=false;HillHighlightTarget=INDEX_NONE;HillHighlightRect=FVector4(0,0,0,0);
     if(!bEnableHillExperience||bBaseCamp||!bHillInitialized||bHillTransitioning||bTravelling)return;
     FVector4 Rect;
+    if(Target>=HillVisitorStarTargetBase){
+        // Soft glow around the aimed visitor star (same affordance as other Hill targets).
+        int32 W=0,H=0;if(PC)PC->GetViewportSize(W,H);
+        const auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr;
+        const int32 Index=Target-HillVisitorStarTargetBase;
+        if(W>0&&H>0&&Store&&Store->GetStars().IsValidIndex(Index)){
+            const FFCVisitorStarSkyParams Params=MakeVisitorStarSkyParams(FVector2D(W,H));
+            const FVector2D P=ProjectVisitorStar(Store->GetStars()[Index].WebPosition,Params);
+            const double Half=FMath::Min(W,H)*FMath::Clamp(VisitorStarPickRadius,.005f,.2f)*.5;
+            HillHighlightTarget=Target;bHillHighlightActive=true;
+            HillHighlightRect=FVector4((P.X-Half)/W,(P.Y-Half)/H,(P.X+Half)/W,(P.Y+Half)/H);
+        }
+        return;
+    }
     if(Target==3){Rect=HillReturnScreenRect;HillHighlightTarget=3;bHillHighlightActive=true;HillHighlightRect=Rect;return;}
     AActor* Targets[3]={HillDeckTarget.Get(),HillTelescopeTarget.Get(),HillStairsTarget.Get()};
     if(Target>=0&&Target<3){
@@ -121,6 +140,7 @@ void AForestCampInteractionDirector::UpdateHillExperience(float Dt)
 {
     if(!bEnableHillExperience||bBaseCamp){SetHillSkyWorldRendering(false);bHillHighlightActive=false;return;}
     if(!bHillInitialized||bTravelling){bHillHighlightActive=false;return;}
+    UpdateVisitorStarMessage(Dt);
     SetHillSkyWorldRendering(HillView==EFCHillView::Sky && bHillSuppressWorldRendering);
     if(bHillTransitioning){
         ResetHillSelection();bHillHighlightActive=false;HillHighlightTarget=INDEX_NONE;
@@ -135,18 +155,86 @@ void AForestCampInteractionDirector::UpdateHillExperience(float Dt)
     }
     if(Target!=INDEX_NONE){
         const TCHAR* Names[]={TEXT("DECK"),TEXT("TELESCOPE"),TEXT("STAIRS / ENTRY"),TEXT("RED ARROW / DECK")};
-        HoverLabel=FString(Names[Target])+(IsHandAwaitingRelease(Hand)?TEXT(" | open your hand first"):TEXT(" | hold grab to choose"));
+        HoverLabel=FString(Target>=HillVisitorStarTargetBase?TEXT("VISITOR STAR"):Names[FMath::Clamp(Target,0,3)])+(IsHandAwaitingRelease(Hand)?TEXT(" | open your hand first"):TEXT(" | hold grab to choose"));
     }
     UpdateHillHighlight(Target);
     if(Target!=PendingHillTarget||Hand!=PendingHillHand||!Closed){HillHoldTimer=0;PendingHillTarget=Target;PendingHillHand=Hand;}
     if(Target!=INDEX_NONE&&Closed)HillHoldTimer+=FMath::Max(0.f,Dt);
     const float Hold=FMath::IsFinite(HillHoldSeconds)?FMath::Max(.2f,HillHoldSeconds):.9f;
     HillSelectionProgress=FMath::Clamp(HillHoldTimer/Hold,0.f,1.f);
+    if(HillSelectionProgress>=1&&Target>=HillVisitorStarTargetBase){
+        const auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr;
+        const int32 Index=Target-HillVisitorStarTargetBase;
+        if(Store&&Store->GetStars().IsValidIndex(Index))ShowVisitorStarMessage(Store->GetStars()[Index].Id);
+        // Same gate as a view change: open the hand before the next selection.
+        ResetHillSelection();ResetHandActionGate();
+        return;
+    }
     if(HillSelectionProgress>=1)SetHillView(Target==0||Target==3?EFCHillView::Deck:Target==1?EFCHillView::Sky:EFCHillView::Entry);
+}
+
+FFCVisitorStarSkyParams AForestCampInteractionDirector::MakeVisitorStarSkyParams(FVector2D Viewport)const
+{
+    FFCVisitorStarSkyParams Params;
+    Params.Viewport=Viewport;Params.PolarisNormalized=HillPolarisScreenPosition;
+    const auto* Clock=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCExhibitionClock>():nullptr;
+    Params.ExhibitionHour=Clock&&Clock->bStarted?Clock->GetVirtualHour():22.0;
+    Params.SkyRadius=VisitorStarSkyRadius;Params.WebAspect=VisitorStarWebAspect;Params.SizeScale=VisitorStarSizeScale;
+    Params.ReturnRect=HillReturnScreenRect;Params.MaxVisible=FMath::Clamp(MaxVisibleVisitorStars,0,UFCVisitorStars::MaxStars);
+    return Params;
+}
+
+int32 AForestCampInteractionDirector::FindVisitorStarTarget(int32 Hand)const
+{
+    if(!PC||!Hands.IsValidIndex(Hand)||!Hands[Hand].bTracked)return INDEX_NONE;
+    const auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr;
+    if(!Store||Store->GetStarCount()==0)return INDEX_NONE;
+    int32 W=0,H=0;PC->GetViewportSize(W,H);if(W<1||H<1)return INDEX_NONE;
+    TArray<FFCVisitorStarScreen> Visible;
+    CollectVisibleVisitorStars(Store,MakeVisitorStarSkyParams(FVector2D(W,H)),Visible);
+    const FVector2D HandPixel(Hands[Hand].Sample.X*W,Hands[Hand].Sample.Y*H);
+    const double Pick=FMath::Min(W,H)*FMath::Clamp(VisitorStarPickRadius,.005f,.2f);
+    int32 Best=INDEX_NONE;double BestDistance=TNumericLimits<double>::Max();
+    for(const FFCVisitorStarScreen& Screen:Visible){
+        const double Distance=FVector2D::Distance(Screen.Pixel,HandPixel);
+        // Nearest star wins when two visitors placed stars close together.
+        if(Distance<=Pick+Screen.Radius&&Distance<BestDistance){Best=Screen.StoreIndex;BestDistance=Distance;}
+    }
+    return Best==INDEX_NONE?INDEX_NONE:HillVisitorStarTargetBase+Best;
+}
+
+void AForestCampInteractionDirector::ShowVisitorStarMessage(const FString& StarId)
+{
+    const auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr;
+    if(!Store||Store->FindStarIndex(StarId)==INDEX_NONE||!GetWorld())return;
+    const float Seconds=FMath::IsFinite(VisitorStarMessageSeconds)?FMath::Clamp(VisitorStarMessageSeconds,1.f,600.f):45.f;
+    // Selecting another star replaces the card; selecting the same star restarts its 45 s.
+    ShownVisitorStarId=StarId;VisitorStarMessageEndsAt=GetWorld()->GetTimeSeconds()+Seconds;VisitorStarMessageRemaining=Seconds;
+}
+
+void AForestCampInteractionDirector::HideVisitorStarMessage()
+{
+    ShownVisitorStarId.Reset();VisitorStarMessageRemaining=0;VisitorStarMessageEndsAt=0;
+}
+
+void AForestCampInteractionDirector::UpdateVisitorStarMessage(float)
+{
+    if(ShownVisitorStarId.IsEmpty()||!GetWorld())return;
+    const auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr;
+    VisitorStarMessageRemaining=FMath::Max(0.f,float(VisitorStarMessageEndsAt-GetWorld()->GetTimeSeconds()));
+    // Expired, star deleted on the web, or the visitor left the sky view.
+    if(VisitorStarMessageRemaining<=0||!Store||Store->FindStarIndex(ShownVisitorStarId)==INDEX_NONE||HillView!=EFCHillView::Sky)HideVisitorStarMessage();
+}
+
+void AForestCampInteractionDirector::ConfigureVisitorStarFeed()
+{
+    if(auto* Store=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCVisitorStars>():nullptr)
+        Store->ConfigureFeed(VisitorStarFeedUrl,VisitorStarPollSeconds,bPollVisitorStars);
 }
 
 void AForestCampInteractionDirector::CleanupHillExperience()
 {
+    HideVisitorStarMessage();
     SetHillSkyWorldRendering(false);
     ResetHillSelection();bHillTransitioning=false;
     // Level travel destroys the old pawn/cameras; authored scene assets stay untouched.

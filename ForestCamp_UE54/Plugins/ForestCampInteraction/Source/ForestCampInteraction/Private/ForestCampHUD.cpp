@@ -1,6 +1,7 @@
 #include "ForestCampInteraction.h"
 #include "ForestCampNight.h"
 #include "ForestCampConstellations.h"
+#include "ForestCampVisitorStars.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
@@ -23,6 +24,8 @@ void AFCInteractionHUD::DrawHUD()
     if(IsHillSky){
         const auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>();
         DrawHillConstellationSky(this,Canvas,GetGameInstance()->GetSubsystem<UFCHillConstellations>(),Clock&&Clock->bStarted?Clock->GetVirtualHour():22.0,D->HillPolarisScreenPosition,D->HillReturnScreenRect);
+        // Visitor stars from the web share the same Polaris and exhibition-clock rotation.
+        DrawHillVisitorStars(Canvas,GetGameInstance()->GetSubsystem<UFCVisitorStars>(),D->MakeVisitorStarSkyParams(FVector2D(W,H)),D->ShownVisitorStarId);
     }
     // Soft white glow on the currently aimable Hill target (no visitor-facing words).
     if(IsHill&&D->bHillHighlightActive){
@@ -35,6 +38,11 @@ void AFCInteractionHUD::DrawHUD()
         FLinearColor G=D->HillHighlightColor;G.A=FMath::Clamp(Strength,0.f,1.f);
         // In the sky, keep the hover halo faint and warm so the red stars stay the focus.
         if(D->HillHighlightTarget==3){G=FLinearColor(1.f,.62f,.56f,FMath::Clamp(Strength*.45f,0.f,1.f));}
+        if(D->HillHighlightTarget>=AForestCampInteractionDirector::HillVisitorStarTargetBase){
+            const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>();const int32 Index=D->HillHighlightTarget-AForestCampInteractionDirector::HillVisitorStarTargetBase;
+            const FLinearColor StarColor=Stars&&Stars->GetStars().IsValidIndex(Index)?Stars->GetStars()[Index].Color:FLinearColor::White;
+            G=FLinearColor(StarColor.R,StarColor.G,StarColor.B,FMath::Clamp(Strength*.5f,0.f,1.f));
+        }
         DrawHillSoftGlow(Canvas,C,Radius,G);
     }
     const float PanelX=IsHillSky?FMath::Max(18.f,W-18.f-610*S):18.f;
@@ -44,6 +52,11 @@ void AFCInteractionHUD::DrawHUD()
         Text(FString::Printf(TEXT("%s %s   X %.2f   Y %.2f   Z %.2f  (%.0f cm)   %s"),I==D->ActiveHand?TEXT(">"):TEXT(" "),I==0?TEXT("LEFT "):TEXT("RIGHT"),V.Sample.X,V.Sample.Y,V.Sample.Z,D->ReachForHand(I),V.bTracked?(V.bGrip?TEXT("CLOSED"):TEXT("OPEN")):TEXT("LOST")),PanelX+12,IsHillSky?18+(47+I*48)*S:(65+I*48)*S,C);
         const FString HandHint=D->IsHandAwaitingRelease(I)?TEXT("Open hand to continue"):(IsLake&&D->HeldFishHand==I?TEXT("Holding: freshwater fish"):(D->Items.IsValidIndex(V.HeldItem)?TEXT("Holding: ")+D->Items[V.HeldItem].DisplayName:TEXT("Holding: --")));
         Text(HandHint,PanelX+29,IsHillSky?18+(69+I*48)*S:(87+I*48)*S,C,.82);
+    }
+    if(IsHillSky)if(const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>()){
+        // Operator-only feed health line under the hand panel (not a visitor caption).
+        DrawRect(FLinearColor(.015,.025,.025,.55f),PanelX,18+140*S+6,610*S,26*S);
+        Text(FString::Printf(TEXT("WEB STARS %d  |  %s"),Stars->GetStarCount(),*Stars->GetFeedStatus()),PanelX+12,18+140*S+10,FLinearColor(.7,.8,.95),.72);
     }
     if(D->bBaseCamp){DrawRect(FLinearColor(.015,.025,.025,.87),W-260*S,18,242*S,104*S);
         Text(TEXT("CAMPFIRE"),W-246*S,28,FLinearColor(1,.85,.5));
@@ -226,7 +239,10 @@ void AFCInteractionHUD::DrawHUD()
     const bool TravelHold=D->TravelProgress>0;
     const float Progress=TravelHold?D->TravelProgress:IsHill?D->HillSelectionProgress:D->SeatProgress;
     if(Progress>0){
-        if(IsHillSky){const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y=R.W*H+15*S,Width=(R.Z-R.X)*W;
+        if(IsHillSky&&D->HillHighlightTarget>=AForestCampInteractionDirector::HillVisitorStarTargetBase&&D->bHillHighlightActive){
+            const FVector4 R=D->HillHighlightRect;const float X=R.X*W,Y=R.W*H+10*S,Width=FMath::Max(40.f*S,float((R.Z-R.X)*W));
+            DrawRect(FLinearColor(.03,.04,.09,.9),X,Y,Width,4*S);DrawRect(FLinearColor(.85,.92,1),X,Y,Width*Progress,4*S);
+        }else if(IsHillSky){const FVector4 R=D->HillReturnScreenRect;const float X=R.X*W,Y=R.W*H+15*S,Width=(R.Z-R.X)*W;
             DrawRect(FLinearColor(.09,.025,.045,.9),X,Y,Width,4*S);DrawRect(FLinearColor(1,.38,.45),X,Y,Width*Progress,4*S);
         }else{DrawRect(FLinearColor(.04,.05,.05,.9),W*.35,H*.45,W*.30,18);DrawRect(FLinearColor(.3,1,.65),W*.35,H*.45,W*.30*Progress,18);Text(TravelHold?(IsLake&&!D->bSeated?TEXT("Hold to return to Base..."):TEXT("Hold to travel...")):(IsHill?TEXT("Hold to choose..."):TEXT("Hold to sit...")),W*.43,H*.45-25);}
     }
@@ -234,6 +250,46 @@ void AFCInteractionHUD::DrawHUD()
     if(auto* Clock=GetGameInstance()->GetSubsystem<UFCExhibitionClock>())if(Clock->bStarted){
         const FString Label=(Clock->IsNextDay()?TEXT("DAY +1  "):TEXT("NIGHT  "))+Clock->GetTimeLabel()+(Clock->bPreviewMode?TEXT("  PREVIEW"):TEXT(""));
         Text(Label,W*(IsHillSky?.36f:.46f),IsHillSky?24:54,FLinearColor(.75,.85,1),1.05);
+    }
+    // Visitor star card: the star's name and message for VisitorStarMessageSeconds (default 45 s).
+    if(IsHillSky&&!D->ShownVisitorStarId.IsEmpty()){
+        const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>();
+        const int32 Index=Stars?Stars->FindStarIndex(D->ShownVisitorStarId):INDEX_NONE;
+        if(Index!=INDEX_NONE){
+            const FFCVisitorStar& Star=Stars->GetStars()[Index];
+            const FVector2D P=ProjectVisitorStar(Star.WebPosition,D->MakeVisitorStarSkyParams(FVector2D(W,H)));
+            const float Total=FMath::Max(1.f,D->VisitorStarMessageSeconds),Left=D->VisitorStarMessageRemaining,Shown=Total-Left;
+            const float Fade=FMath::Clamp(FMath::Min(Shown/.5f,Left/1.5f),0.f,1.f);
+            UFont* Font=GEngine->GetMediumFont();
+            const float CardW=FMath::Min(W*.30f,520.f*S),Pad=16*S,NameScale=1.25f,BodyScale=.98f;
+            // Character-level wrap: Korean messages may contain long runs without spaces.
+            TArray<FString> Lines;FString Line;
+            for(const TCHAR C:Star.Message){
+                const FString Candidate=Line+C;float TW=0,TH=0;GetTextSize(Candidate,TW,TH,Font,S*BodyScale);
+                if(TW>CardW-2*Pad&&!Line.IsEmpty()){
+                    int32 Space=INDEX_NONE;Line.FindLastChar(TEXT(' '),Space);
+                    if(Space>Line.Len()/2){Lines.Add(Line.Left(Space));Line=Line.Mid(Space+1)+C;}else{Lines.Add(Line);Line=FString()+C;}
+                    Line.TrimStartInline();
+                }else Line=Candidate;
+            }
+            if(!Line.IsEmpty())Lines.Add(Line);
+            float NW=0,NH=0,LW=0,LH=0;GetTextSize(Star.Name,NW,NH,Font,S*NameScale);GetTextSize(TEXT("Ag"),LW,LH,Font,S*BodyScale);
+            const float CardH=Pad*2+NH+(Lines.IsEmpty()?0.f:8*S+Lines.Num()*(LH+4*S));
+            // Beside the star, flipped/clamped to stay on screen and clear of the operator panel.
+            float CX=P.X+28*S,CY=P.Y-CardH*.5f;
+            if(CX+CardW>W-16*S)CX=P.X-28*S-CardW;
+            CX=FMath::Clamp(CX,16.f*S,W-CardW-16*S);CY=FMath::Clamp(CY,180.f*S,H-CardH-80*S);
+            const FLinearColor StarColor=Star.Color;
+            DrawRect(FLinearColor(.01f,.015f,.04f,.80f*Fade),CX,CY,CardW,CardH);
+            DrawRect(FLinearColor(StarColor.R,StarColor.G,StarColor.B,.9f*Fade),CX,CY,3*S,CardH);
+            const FVector2D Anchor(CX<P.X?CX+CardW:CX,FMath::Clamp(float(P.Y),CY+8*S,CY+CardH-8*S));
+            DrawLine(P.X,P.Y,Anchor.X,Anchor.Y,FLinearColor(StarColor.R,StarColor.G,StarColor.B,.35f*Fade),1.2f*S);
+            DrawText(Star.Name,FLinearColor(StarColor.R,StarColor.G,StarColor.B,Fade),CX+Pad,CY+Pad,Font,S*NameScale,false);
+            float TextY=CY+Pad+NH+8*S;
+            for(const FString& Row:Lines){DrawText(Row,FLinearColor(.93f,.95f,1.f,Fade),CX+Pad,TextY,Font,S*BodyScale,false);TextY+=LH+4*S;}
+            // Thin countdown line so the operator can see when the card will close.
+            DrawRect(FLinearColor(StarColor.R,StarColor.G,StarColor.B,.45f*Fade),CX,CY+CardH-2*S,CardW*FMath::Clamp(Left/Total,0.f,1.f),2*S);
+        }
     }
     // Hand cursors last, so they sit above every panel. Fixed screen size:
     // an outlined ring while the hand is open, a filled disc while gripping.

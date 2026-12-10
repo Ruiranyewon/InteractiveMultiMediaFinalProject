@@ -6,7 +6,7 @@ public class ForestCampInteraction : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "OSC", "UMG", "Slate", "SlateCore" });
-        PrivateDependencyModuleNames.Add("Json");
+        PrivateDependencyModuleNames.AddRange(new string[] { "Json", "HTTP" });
         if (Target.bBuildEditor)
         {
             // Only the opt-in Hill terrain paint repair command uses these editor APIs.
