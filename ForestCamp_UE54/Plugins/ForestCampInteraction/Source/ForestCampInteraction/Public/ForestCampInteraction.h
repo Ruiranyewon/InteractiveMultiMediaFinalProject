@@ -208,7 +208,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Selection") FVector4 HillReturnScreenRect = FVector4(.04,.08,.19,.19);
     // Visitor-facing affordance: a soft white glow replaces floating target labels.
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation") FLinearColor HillHighlightColor = FLinearColor(1.f,.98f,.92f,1.f);
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="0", ClampMax="1")) float HillHighlightStrength = .38f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="0", ClampMax="1", ToolTip="Peak opacity of the soft hover glow. 0.10 = 10%; pulse and hold progress never exceed it.")) float HillHighlightStrength = .10f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="1", ClampMax="3")) float HillHighlightSpread = 1.45f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Presentation", meta=(ClampMin="0.5", ClampMax="4")) float HillReturnArrowStarScale = 1.8f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Hill|Sky") FVector2D HillPolarisScreenPosition = FVector2D(.5,.48);

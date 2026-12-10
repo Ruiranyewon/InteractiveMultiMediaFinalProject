@@ -34,14 +34,16 @@ void AFCInteractionHUD::DrawHUD()
         const float Spread=FMath::Clamp(D->HillHighlightSpread,1.f,3.f);
         const FVector2D Radius(FMath::Max(34.f*S,(R.Z-R.X)*.5f*W*Spread),FMath::Max(34.f*S,(R.W-R.Y)*.5f*H*Spread));
         const float Pulse=.82f+.18f*FMath::Sin(GetWorld()->GetRealTimeSeconds()*3.2f);
-        const float Strength=FMath::Clamp(D->HillHighlightStrength,0.f,1.f)*Pulse*(1.f+.6f*FMath::Clamp(D->HillSelectionProgress,0.f,1.f));
+        // HillHighlightStrength is the peak opacity (default 10%): pulse and hold progress stay at or below it,
+        // so the glow never turns into a milky haze over the scene.
+        const float Strength=FMath::Clamp(D->HillHighlightStrength,0.f,1.f)*Pulse*(.85f+.15f*FMath::Clamp(D->HillSelectionProgress,0.f,1.f));
         FLinearColor G=D->HillHighlightColor;G.A=FMath::Clamp(Strength,0.f,1.f);
         // In the sky, keep the hover halo faint and warm so the red stars stay the focus.
-        if(D->HillHighlightTarget==3){G=FLinearColor(1.f,.62f,.56f,FMath::Clamp(Strength*.45f,0.f,1.f));}
+        if(D->HillHighlightTarget==3){G=FLinearColor(1.f,.62f,.56f,FMath::Clamp(Strength,0.f,1.f));}
         if(D->HillHighlightTarget>=AForestCampInteractionDirector::HillVisitorStarTargetBase){
             const auto* Stars=GetGameInstance()->GetSubsystem<UFCVisitorStars>();const int32 Index=D->HillHighlightTarget-AForestCampInteractionDirector::HillVisitorStarTargetBase;
             const FLinearColor StarColor=Stars&&Stars->GetStars().IsValidIndex(Index)?Stars->GetStars()[Index].Color:FLinearColor::White;
-            G=FLinearColor(StarColor.R,StarColor.G,StarColor.B,FMath::Clamp(Strength*.5f,0.f,1.f));
+            G=FLinearColor(StarColor.R,StarColor.G,StarColor.B,FMath::Clamp(Strength,0.f,1.f));
         }
         DrawHillSoftGlow(Canvas,C,Radius,G);
     }
