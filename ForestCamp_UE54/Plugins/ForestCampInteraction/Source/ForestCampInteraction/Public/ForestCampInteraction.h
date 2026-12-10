@@ -71,6 +71,9 @@ public:
     UPROPERTY() int32 AutomationTravelStep = 0;
     UPROPERTY() int32 AutomationFailures = 0;
     UPROPERTY() TArray<FString> AutomationResults;
+    // Platform-clock deadlines (seconds) for the temporary fire effects; survive OpenLevel. 0 = no timer.
+    double FireFuelExpiresAt = 0;
+    double FireColorExpiresAt = 0;
 };
 
 UCLASS(Blueprintable)
@@ -111,6 +114,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands", meta=(ClampMin="0", ClampMax="0.1", ToolTip="Screen-space margin (fraction of the viewport) added around each pickup's projected bounds. The cursor only has to be over the item on screen; hand depth is ignored.")) float ItemSelectionPadding = .015f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ToolTip="Releasing a held item counts as a drop when the cursor is over this fire volume as seen on screen (half extents around FirePosition + FireDropCenterOffset).")) FVector FireDropCenterOffset = FVector(0,0,67.5);
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire") float FireDropHalfHeight = 112.5f;
+    /** Firewood size and powder color last this long after the visitor's last firewood / powder, then fade back. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ClampMin="1", ClampMax="3600", Units="s")) float FireEffectHoldSeconds = 40.f;
+    /** Duration of the gradual return to the original warm, small fire. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Fire", meta=(ClampMin="0", ClampMax="60", Units="s")) float FireResetFadeSeconds = 6.f;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") float FireFuelSecondsLeft = 0.f;
+    UPROPERTY(BlueprintReadOnly, Category="Camp|State") float FireColorSecondsLeft = 0.f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float MouseSensitivity = .0018f;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|Hands") float HandSmoothing = 18;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Camp|OSC") bool bUseOSC = false;
@@ -300,6 +309,17 @@ private:
     bool ProjectLakeBounds(const FVector& Center, const FVector& Extent, FVector4& OutRect) const;
     bool UpdateOSCListener();
     bool IsLakeReturnHoldActive() const;
+    bool bFireFuelFading = false;
+    bool bFireColorFading = false;
+    double FireFuelFadeStart = 0;
+    double FireColorFadeStart = 0;
+    float FireScaleFadeFrom = .35f;
+    FLinearColor FireColorFadeFrom = FLinearColor(1.f,.20f,.025f);
+    void StartFireEffectTimer(bool bFuel);
+    void ClearFireEffectTimers();
+    void StartFireResetTest();
+    void TickFireResetTest();
+    bool bFireResetTestRunning = false;
     void TestCheck(const FString& Name, bool bPassed);
     void TestHandAtWorld(int32 Hand,const FVector& World,bool Grip);
 };

@@ -22,6 +22,7 @@
 #include "Particles/ParticleModuleRequired.h"
 #include "UObject/ConstructorHelpers.h"
 #include "DrawDebugHelpers.h"
+#include "HAL/PlatformTime.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
@@ -123,6 +124,7 @@ void AForestCampInteractionDirector::InitializePlayer()
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampLakeReview")))StartLakeReview();
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampLakeFishingTest")))StartLakeFishingTest();
     if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampReturnTest")))StartReturnTest();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ForestCampFireResetTest"))&&bBaseCamp)StartFireResetTest();
 }
 
 void AForestCampInteractionDirector::Tick(float Dt)
@@ -139,6 +141,7 @@ void AForestCampInteractionDirector::Tick(float Dt)
     if(LakeReviewStart>=0)TickLakeReview();
     if(bLakeFishingTestRunning)TickLakeFishingTest();
     if(bReturnTestRunning)TickReturnTest(Dt);
+    if(bFireResetTestRunning)TickFireResetTest();
     if(ReviewStart>=0){
         const double Elapsed=Now-ReviewStart;
         if(ReviewStage==0&&Elapsed>6){FScreenshotRequest::RequestScreenshot(FPaths::ProjectSavedDir()/TEXT("ForestCamp/Review_Teal_Fuel3.png"),true,false);ReviewStage=1;}
@@ -355,11 +358,12 @@ void AForestCampInteractionDirector::ReleaseHand(int32 H,bool Cancel)
 void AForestCampInteractionDirector::Consume(int32 I)
 {
     auto& Item=Items[I];
-    if(Item.Kind==EFCItemKind::Firewood){Fuel=FMath::Min(Fuel+1,MaximumFuel);Say(FString::Printf(TEXT("Firewood added | fuel %d / %d"),Fuel,MaximumFuel));}
+    if(Item.Kind==EFCItemKind::Firewood){Fuel=FMath::Min(Fuel+1,MaximumFuel);StartFireEffectTimer(true);Say(FString::Printf(TEXT("Firewood added | fuel %d / %d"),Fuel,MaximumFuel));}
     else {
         if(Item.Kind==EFCItemKind::TealPowder){FireColor=FLinearColor(.02,1,.55);FireColorName=TEXT("Teal");}
         if(Item.Kind==EFCItemKind::RosePowder){FireColor=FLinearColor(1,.035,.2);FireColorName=TEXT("Rose");}
         if(Item.Kind==EFCItemKind::VioletPowder){FireColor=FLinearColor(.38,.035,1);FireColorName=TEXT("Violet");}
+        StartFireEffectTimer(false);
         Say(FireColorName+TEXT(" powder added | flame color changed"));
     }
     if(Item.SourceActor)Item.SourceActor->SetActorHiddenInGame(true);
@@ -370,14 +374,55 @@ void AForestCampInteractionDirector::ReturnItem(int32 I)
     if(!Items.IsValidIndex(I))return;auto& Item=Items[I];if(Item.SourceActor){Item.SourceActor->SetActorTransform(Item.Home);Item.SourceActor->SetActorHiddenInGame(false);}Item.ReturnAt=0;Item.Holder=INDEX_NONE;
 }
 void AForestCampInteractionDirector::SaveFireState(){if(bBaseCamp)if(auto* S=GetGameInstance()->GetSubsystem<UFCSessionState>()){S->Fuel=Fuel;S->FireColor=FireColor;S->ColorName=FireColorName;}}
+namespace { const FLinearColor DefaultFireColor(1.f,.20f,.025f); }
+void AForestCampInteractionDirector::StartFireEffectTimer(bool bFuel)
+{
+    auto* S=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCSessionState>():nullptr;if(!S)return;
+    const double Hold=FMath::IsFinite(FireEffectHoldSeconds)?FMath::Clamp(FireEffectHoldSeconds,1.f,3600.f):40.0;
+    // Each new log / powder restarts its own 40 s; a running fade is cancelled from the current look.
+    if(bFuel){S->FireFuelExpiresAt=FPlatformTime::Seconds()+Hold;bFireFuelFading=false;}
+    else {S->FireColorExpiresAt=FPlatformTime::Seconds()+Hold;bFireColorFading=false;}
+}
+void AForestCampInteractionDirector::ClearFireEffectTimers()
+{
+    if(auto* S=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCSessionState>():nullptr){S->FireFuelExpiresAt=0;S->FireColorExpiresAt=0;}
+    bFireFuelFading=false;bFireColorFading=false;FireFuelSecondsLeft=0;FireColorSecondsLeft=0;
+}
 void AForestCampInteractionDirector::UpdateFire(float Dt)
 {
     if(!bBaseCamp)return;
+    auto* S=GetGameInstance()?GetGameInstance()->GetSubsystem<UFCSessionState>():nullptr;
+    const double Now=FPlatformTime::Seconds();
+    const float Fade=FMath::IsFinite(FireResetFadeSeconds)?FMath::Clamp(FireResetFadeSeconds,0.f,60.f):6.f;
+    auto FadeAlpha=[&](double Start){return Fade<=0?1.f:FMath::SmoothStep(0.f,1.f,FMath::Clamp(float((Now-Start)/Fade),0.f,1.f));};
+    // Time is up: fuel returns to zero now, while the flame shrinks gradually over FireResetFadeSeconds.
+    if(S&&S->FireFuelExpiresAt>0&&Now>=S->FireFuelExpiresAt){
+        S->FireFuelExpiresAt=0;
+        if(Fuel>0){Fuel=0;bFireFuelFading=true;FireFuelFadeStart=Now;FireScaleFadeFrom=CurrentFireScale;SaveFireState();}
+    }
+    if(S&&S->FireColorExpiresAt>0&&Now>=S->FireColorExpiresAt){
+        S->FireColorExpiresAt=0;
+        if(!FireColor.Equals(DefaultFireColor,.001f)){bFireColorFading=true;FireColorFadeStart=Now;FireColorFadeFrom=FireColor;}
+    }
+    FireFuelSecondsLeft=S&&S->FireFuelExpiresAt>0?float(S->FireFuelExpiresAt-Now):0.f;
+    FireColorSecondsLeft=S&&S->FireColorExpiresAt>0?float(S->FireColorExpiresAt-Now):0.f;
     const float TargetScale=InitialFireScale+FireScalePerLog*FMath::Clamp(Fuel,0,MaximumFuel);
-    CurrentFireScale=FMath::FInterpTo(CurrentFireScale,TargetScale,Dt,3);
+    if(bFireFuelFading){
+        const float A=FadeAlpha(FireFuelFadeStart);
+        CurrentFireScale=FMath::Lerp(FireScaleFadeFrom,TargetScale,A);
+        if(A>=1.f)bFireFuelFading=false;
+    }else CurrentFireScale=FMath::FInterpTo(CurrentFireScale,TargetScale,Dt,3);
+    if(bFireColorFading){
+        const float A=FadeAlpha(FireColorFadeStart);
+        FireColor=FMath::Lerp(FireColorFadeFrom,DefaultFireColor,A);
+        if(A>=1.f){FireColor=DefaultFireColor;FireColorName=TEXT("Warm orange");bFireColorFading=false;}
+        SaveFireState();
+    }
     FireParticles->SetWorldScale3D(FVector(CurrentFireScale,CurrentFireScale,CurrentFireScale));
     if(FireMID)FireMID->SetVectorParameterValue(TEXT("FireTint"),FireColor);
-    FireLight->SetLightColor(FireColor);FireLight->SetIntensity((BaseFireLumens+Fuel*LumensPerFirewood)*(1+.06f*FMath::Sin(GetWorld()->GetTimeSeconds()*11)));
+    // Light follows the visible flame size, so it dims together with the gradual shrink.
+    const float VisibleFuel=FireScalePerLog>KINDA_SMALL_NUMBER?FMath::Clamp((CurrentFireScale-InitialFireScale)/FireScalePerLog,0.f,float(MaximumFuel)):float(Fuel);
+    FireLight->SetLightColor(FireColor);FireLight->SetIntensity((BaseFireLumens+VisibleFuel*LumensPerFirewood)*(1+.06f*FMath::Sin(GetWorld()->GetTimeSeconds()*11)));
 }
 void AForestCampInteractionDirector::ToggleSeat()
 {
@@ -413,7 +458,7 @@ void AForestCampInteractionDirector::ResetCamp()
     if(bEnableLakeFishing&&!bBaseCamp){StopLakeFishing();return;}
     ResetHandActionGate();
     for(int32 I=0;I<Items.Num();++I)ReturnItem(I);
-    if(bBaseCamp){Fuel=0;FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");SaveFireState();}
+    if(bBaseCamp){Fuel=0;FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");ClearFireEffectTimers();SaveFireState();}
     Say(bBaseCamp?TEXT("Objects and fire reset. Open your hand to continue."):TEXT("Objects reset. Open your hand to continue."));
 }
 bool AForestCampInteractionDirector::CanTravelTo(FName LevelName)const
