@@ -62,8 +62,9 @@ void AFCInteractionHUD::DrawHUD()
     }
     if(D->bBaseCamp){DrawRect(FLinearColor(.015,.025,.025,.87),W-260*S,18,242*S,104*S);
         Text(TEXT("CAMPFIRE"),W-246*S,28,FLinearColor(1,.85,.5));
-        Text(FString::Printf(TEXT("Fuel  %d / %d"),D->Fuel,D->MaximumFuel),W-246*S,53*S);
-        DrawRect(D->FireColor,W-246*S,80*S,17*S,17*S);Text(D->FireColorName,W-220*S,78*S);
+        // Operator-only countdown until the temporary size / color fades back to the original fire.
+        Text(FString::Printf(TEXT("Fuel  %d / %d"),D->Fuel,D->MaximumFuel)+(D->FireFuelSecondsLeft>0?FString::Printf(TEXT("   %.0fs"),FMath::CeilToFloat(D->FireFuelSecondsLeft)):FString()),W-246*S,53*S);
+        DrawRect(D->FireColor,W-246*S,80*S,17*S,17*S);Text(D->FireColorName+(D->FireColorSecondsLeft>0?FString::Printf(TEXT("   %.0fs"),FMath::CeilToFloat(D->FireColorSecondsLeft)):FString()),W-220*S,78*S);
     }
     if(IsLake){
         FString StateLabel;
