@@ -198,9 +198,9 @@ void AForestCampInteractionDirector::TickHillSkyReview(float Dt)
         Shot->SetBoolField(TEXT("world_rendering_disabled"),Viewport->bDisableWorldRendering);
         R.Shots.Add(MakeShared<FJsonValueObject>(Shot));
         if(!R.ShotHandle.IsValid()){
-            const TWeakObjectPtr<AForestCampInteractionDirector> Owner(this);
-            R.ShotHandle=FScreenshotRequest::OnScreenshotRequestProcessed().AddLambda([Owner](){
-                if(FRun* Run=Runs.Find(Owner))if(!Run->bFinished)Run->ProcessedShot=Run->PendingShot;
+            const TWeakObjectPtr<AForestCampInteractionDirector> WeakOwner(this);
+            R.ShotHandle=FScreenshotRequest::OnScreenshotRequestProcessed().AddLambda([WeakOwner](){
+                if(FRun* Run=Runs.Find(WeakOwner))if(!Run->bFinished)Run->ProcessedShot=Run->PendingShot;
             });
         }
         IFileManager::Get().MakeDirectory(*OutputDir,true);

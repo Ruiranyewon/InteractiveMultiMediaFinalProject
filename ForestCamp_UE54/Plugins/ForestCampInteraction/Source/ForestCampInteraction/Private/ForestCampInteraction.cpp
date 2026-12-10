@@ -53,6 +53,7 @@ AForestCampInteractionDirector::AForestCampInteractionDirector()
     }
     Hands.SetNum(2);Hands[0].Sample=FVector(.38,.65,.30);Hands[1].Sample=FVector(.62,.65,.30);
     FireColor=FLinearColor(1,.20,.025);FireColorName=TEXT("Warm orange");
+    SetDefaultAudioAssets();
 }
 
 void AForestCampInteractionDirector::BeginPlay()
@@ -103,6 +104,7 @@ void AForestCampInteractionDirector::BeginPlay()
         if(S->bGyroModeInitialized)StartGyroOSC=S->bGyroInputEnabled;
     }
     bUseOSC=false;bUseGyroOSC=false;EnableOSCInput(StartOSC);EnableGyroOSCInput(StartGyroOSC);
+    InitializeAudio();
     Say(TEXT("Aim a hand at the chair and hold grab to sit. Open your hand after each view change."),8);
 }
 
@@ -138,7 +140,7 @@ void AForestCampInteractionDirector::Tick(float Dt)
     Super::Tick(Dt);if(!bReady)InitializePlayer();if(!PC||!Player||bTravelling)return;
     if(SelfTestStage<0&&LakeReviewStart<0&&!bLakeFishingTestRunning&&!bReturnTestRunning&&!bHillTestRunning&&!bHillLayoutReviewRunning&&!bVisitorStarTestRunning){UpdateMouse();UpdateLakeFishingMouse(Dt);}
     if(bSeated)AnchorSeatedCamera();
-    UpdateHands(Dt);UpdateFire(Dt);UpdateSeatSelection(Dt);UpdateLakeFishing(Dt);UpdateHillExperience(Dt);UpdateTravel(Dt);
+    UpdateHands(Dt);UpdateFire(Dt);UpdateAudio();UpdateSeatSelection(Dt);UpdateLakeFishing(Dt);UpdateHillExperience(Dt);UpdateTravel(Dt);
     TickHillSkyReview(Dt);
     TickHillLayoutReview(Dt);
     if(bTravelling)return;
@@ -342,7 +344,7 @@ void AForestCampInteractionDirector::UpdateSeatSelection(float Dt)
     if(Candidate!=PendingSeatHand||!Closed){SeatTimer=0;PendingSeatHand=Candidate;}
     if(Candidate!=INDEX_NONE&&Closed)SeatTimer+=Dt;
     SeatProgress=FMath::Clamp(SeatTimer/FMath::Max(.2f,SeatHoldSeconds),0.f,1.f);
-    if(SeatProgress>=1)ToggleSeat();
+    if(SeatProgress>=1){PlayCue(SelectConfirmSound);ToggleSeat();}
 }
 
 bool AForestCampInteractionDirector::GrabItem(int32 H,int32 I)
@@ -354,6 +356,7 @@ bool AForestCampInteractionDirector::GrabItem(int32 H,int32 I)
     const FVector ItemCenter=Item.SourceActor->GetActorLocation()+Item.CenterOffset;
     Hands[H].WorldPosition=ItemCenter;
     Hands[H].HeldDistance=PC&&PC->PlayerCameraManager?FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(),ItemCenter):FMath::Lerp(MinimumReach,MaximumReach,(float)Hands[H].Sample.Z);
+    PlayCue(Item.Kind==EFCItemKind::Firewood?FirewoodPickSound:PowderPickSound);
     Say(Item.DisplayName+TEXT(" grabbed. Move over the campfire and release."));return true;
 }
 
@@ -369,8 +372,9 @@ void AForestCampInteractionDirector::ReleaseHand(int32 H,bool Cancel)
 void AForestCampInteractionDirector::Consume(int32 I)
 {
     auto& Item=Items[I];
-    if(Item.Kind==EFCItemKind::Firewood){Fuel=FMath::Min(Fuel+1,MaximumFuel);Say(FString::Printf(TEXT("Firewood added | fuel %d / %d"),Fuel,MaximumFuel));}
+    if(Item.Kind==EFCItemKind::Firewood){PlayCue(FirewoodDropSound);PlayCueDelayed(FireWhooshSound,.15f);Fuel=FMath::Min(Fuel+1,MaximumFuel);Say(FString::Printf(TEXT("Firewood added | fuel %d / %d"),Fuel,MaximumFuel));}
     else {
+        PlayCue(Item.Kind==EFCItemKind::TealPowder?TealPowderSound:Item.Kind==EFCItemKind::RosePowder?RosePowderSound:VioletPowderSound);
         if(Item.Kind==EFCItemKind::TealPowder){FireColor=FLinearColor(.02,1,.55);FireColorName=TEXT("Teal");}
         if(Item.Kind==EFCItemKind::RosePowder){FireColor=FLinearColor(1,.035,.2);FireColorName=TEXT("Rose");}
         if(Item.Kind==EFCItemKind::VioletPowder){FireColor=FLinearColor(.38,.035,1);FireColorName=TEXT("Violet");}
@@ -402,14 +406,14 @@ void AForestCampInteractionDirector::ToggleSeat()
     if(!bSeated){
         if(auto* Camera=Player->FindComponentByClass<UCameraComponent>()){StandingFieldOfView=Camera->FieldOfView;Camera->SetFieldOfView(FMath::Clamp(SeatFieldOfView,60.f,110.f));}
         bSeated=true;Player->GetCharacterMovement()->StopMovementImmediately();Player->GetCharacterMovement()->DisableMovement();
-        Player->SetActorEnableCollision(false);PC->SetControlRotation(SeatFacing);AnchorSeatedCamera();Say(TEXT("Seated. Open your hand before grabbing or choosing a sign. E: stand."),5);
+        Player->SetActorEnableCollision(false);PC->SetControlRotation(SeatFacing);AnchorSeatedCamera();PlayCue(SitSound);Say(TEXT("Seated. Open your hand before grabbing or choosing a sign. E: stand."),5);
         if(bEnableLakeFishing&&!bBaseCamp)BeginLakeFishing();
     }else{
         if(auto* Camera=Player->FindComponentByClass<UCameraComponent>())Camera->SetFieldOfView(StandingFieldOfView);
         FVector P=StandPoint;FHitResult Hit;FCollisionQueryParams Q;Q.AddIgnoredActor(Player);
         if(GetWorld()->LineTraceSingleByChannel(Hit,P+FVector(0,0,1000),P-FVector(0,0,1000),ECC_Visibility,Q))P.Z=Hit.ImpactPoint.Z+Player->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()+8;
         Player->SetActorLocation(P,false,nullptr,ETeleportType::TeleportPhysics);Player->SetActorEnableCollision(true);
-        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);bSeated=false;Say(TEXT("Standing. Open your hand, then choose the chair to sit again."));
+        Player->GetCharacterMovement()->SetMovementMode(MOVE_Walking);bSeated=false;PlayCue(StandSound);Say(TEXT("Standing. Open your hand, then choose the chair to sit again."));
     }
 }
 void AForestCampInteractionDirector::AnchorSeatedCamera()
@@ -509,13 +513,15 @@ void AForestCampInteractionDirector::UpdateTravel(float Dt)
     if(Candidate!=PendingSign||CandidateHand!=PendingSignHand||!Closed){SignTimer=0;PendingSign=Candidate;PendingSignHand=CandidateHand;}
     if(Candidate!=INDEX_NONE&&Closed)SignTimer+=Dt;
     TravelProgress=FMath::Clamp(SignTimer/FMath::Max(.2f,SignHoldSeconds),0.f,1.f);
-    if(TravelProgress>=1)TravelTo(TravelSigns[Candidate].LevelName);
+    if(TravelProgress>=1){PlayCue(SelectConfirmSound,true);TravelTo(TravelSigns[Candidate].LevelName);}
 }
 void AForestCampInteractionDirector::TravelTo(FName LevelName)
 {
     if(!CanTravelTo(LevelName))return;
     if(bEnableLakeFishing&&!bBaseCamp)CleanupLakeFishing();
     if(bEnableHillExperience&&!bBaseCamp)CleanupHillExperience();
+    // Persisting 2D sound bridges the level load.
+    PlayCue(TravelSound,true);
     bTravelling=true;SaveFireState();ResetHandActionGate();
     if(OSCServer)OSCServer->Stop();
     UGameplayStatics::OpenLevel(this,LevelName);
@@ -578,6 +584,8 @@ void AForestCampInteractionDirector::OnOSC(const FOSCMessage& M,const FString& I
         FString Json,Reason;if(ArgumentTag(0)!='s'||!UOSCManager::GetString(M,0,Json))return;
         if(auto* Store=GetGameInstance()->GetSubsystem<UFCHillConstellations>()){
             const EFCConstellationResult Result=Store->ReceiveConstellationJson(Json,Reason);
+            // A new visitor constellation is audible only where it appears: the Hill sky.
+            if(Result==EFCConstellationResult::Accepted&&bEnableHillExperience&&!bBaseCamp&&bHillInitialized&&HillView==EFCHillView::Sky)PlayCue(ConstellationArriveSound);
             Say(Result==EFCConstellationResult::Accepted?TEXT("Constellation received and saved."):
                 Result==EFCConstellationResult::Duplicate?TEXT("This constellation is already saved."):TEXT("Constellation was not accepted. Check the sender data."),4);
         }

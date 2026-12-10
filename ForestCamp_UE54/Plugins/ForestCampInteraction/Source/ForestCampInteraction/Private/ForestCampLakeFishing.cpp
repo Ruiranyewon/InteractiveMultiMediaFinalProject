@@ -175,6 +175,18 @@ void AForestCampInteractionDirector::SetLakeFishingState(ELakeFishingState State
     // Complete the opening before the committed fish-in / lid-close presentation.
     if(State==ELakeFishingState::Storing&&IsValid(CoolerActor))CoolerActor->SetOpenAmount(1);
     if(PreviousState!=State){
+        switch(State){
+        case ELakeFishingState::FishingWait:
+            if(PreviousState==ELakeFishingState::EntryView)PlayCue(CastSound);
+            else if(PreviousState==ELakeFishingState::BiteAlert)PlayCue(FishEscapeSound);
+            break;
+        case ELakeFishingState::BiteAlert:PlayCue(BiteSound);break;
+        case ELakeFishingState::CaughtDecision:PlayCue(CatchSound);break;
+        case ELakeFishingState::Releasing:PlayCue(ReleaseSound);break;
+        case ELakeFishingState::HoldingFish:PlayCue(CoolerOpenSound);break;
+        case ELakeFishingState::StorageReady:if(PreviousState==ELakeFishingState::HoldingFish)PlayCue(CoolerCloseSound);break;
+        default:break;
+        }
         OnLakeFishingStateChanged(PreviousState,State);
         if(State==ELakeFishingState::BiteAlert)OnLakeBite();
     }
@@ -209,6 +221,7 @@ void AForestCampInteractionDirector::StopLakeFishing()
 {
     if(!bEnableLakeFishing||bBaseCamp)return;
     CleanupLakeFishing();
+    if(bSeated)PlayCue(StandSound);
     if(bSeated&&Player&&PC){
         if(auto* Camera=Player->FindComponentByClass<UCameraComponent>())Camera->SetFieldOfView(StandingFieldOfView);
         FVector Position=StandPoint;FHitResult Hit;FCollisionQueryParams Query;Query.AddIgnoredActor(Player);
@@ -320,7 +333,7 @@ void AForestCampInteractionDirector::UpdateLakeFishing(float Dt)
     if(StopCandidate!=LakeStopHand){LakeStopTimer=0;LakeStopHand=StopCandidate;}
     if(StopCandidate==INDEX_NONE)LakeStopTimer=0;else LakeStopTimer+=Dt;
     LakeStopProgress=FMath::Clamp(LakeStopTimer/SafeSeconds(StopHoldSeconds),0.f,1.f);
-    if(LakeStopProgress>=1){StopLakeFishing();return;}
+    if(LakeStopProgress>=1){PlayCue(SelectConfirmSound);StopLakeFishing();return;}
 
     // A deliberate empty-hand return selection takes priority over a new bite or catch.
     // Evaluate the live target before UpdateTravel so the first hold frame is protected too.
@@ -405,7 +418,14 @@ void AForestCampInteractionDirector::UpdateLakeFishing(float Dt)
         }
         break;
     case ELakeFishingState::Storing:
-        LakeStateSeconds+=Dt;
+        {
+            // The fish lands at ~45% of the store motion; the lid closes from 55%.
+            const float StoreSeconds=SafeSeconds(StoreDurationSeconds),Before=LakeStateSeconds/StoreSeconds;
+            LakeStateSeconds+=Dt;
+            const float After=LakeStateSeconds/StoreSeconds;
+            if(Before<.45f&&After>=.45f)PlayCue(FishStoreSound);
+            if(Before<.6f&&After>=.6f)PlayCue(CoolerCloseSound);
+        }
         if(LakeStateSeconds>=SafeSeconds(StoreDurationSeconds)){++StoredFishCount;StopLakeFishing();return;}
         break;
     default:break;

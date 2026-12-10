@@ -19,6 +19,19 @@ class AForestCampCooler;
 class ACameraActor;
 class UGameViewportClient;
 struct FFCVisitorStarSkyParams;
+class USoundBase;
+class UAudioComponent;
+
+/** One feedback sound: a random variant is chosen per play. */
+USTRUCT(BlueprintType)
+struct FFCSoundCue
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite) TArray<TObjectPtr<USoundBase>> Sounds;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0", ClampMax="4")) float Volume = 1;
+    /** Random pitch range (+/-) so repeated variants do not sound identical. Keep 0 for tonal chimes. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, meta=(ClampMin="0", ClampMax="0.2")) float PitchJitter = 0;
+};
 
 UENUM(BlueprintType)
 enum class EFCHillView : uint8 { Entry, Deck, Sky };
@@ -229,6 +242,56 @@ public:
     /** Visitor-star placement for the current viewport/clock, shared by HUD drawing and hand picking. */
     FFCVisitorStarSkyParams MakeVisitorStarSkyParams(FVector2D Viewport) const;
     static constexpr int32 HillVisitorStarTargetBase = 100;
+    // Ambience: quiet camp noise instead of music. Defaults load from /Game/ForestCamp/Audio.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="2")) float AmbienceVolume = 1;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0")) float AmbienceFadeSeconds = 2.5f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> ForestAmbience;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float ForestAmbienceVolume = .6f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> InsectAmbience;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float InsectAmbienceVolume = .35f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> LakeAmbience;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float LakeAmbienceVolume = .7f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> HillWindAmbience;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float HillWindVolume = .6f;
+    /** Plays only in the Hill sky view. When empty, the hill wind is lowered instead. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> SkyAmbience;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float SkyAmbienceVolume = .6f;
+    /** 3D loop at FirePosition; louder as firewood is added. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience") TObjectPtr<USoundBase> CampfireLoop;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float CampfireMinVolume = 1.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0", ClampMax="4")) float CampfireMaxVolume = 2.f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="0")) float CampfireInnerRadius = 300;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Ambience", meta=(ClampMin="1")) float CampfireFalloffDistance = 1800;
+
+    // Feedback effects. Each cue may hold several variants.
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects", meta=(ClampMin="0", ClampMax="2")) float EffectsVolume = .8f;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Common") FFCSoundCue SelectConfirmSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Common") FFCSoundCue TravelSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue SitSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue StandSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue FirewoodPickSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue PowderPickSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue FirewoodDropSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue FireWhooshSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue TealPowderSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue RosePowderSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Camp") FFCSoundCue VioletPowderSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue CastSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue BiteSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue CatchSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue ReleaseSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue FishEscapeSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue CoolerOpenSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue FishStoreSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Lake") FFCSoundCue CoolerCloseSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue DeckUpSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue StairsDownSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue TelescopeSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue SkyOpenSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue TelescopeBackSound;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Audio|Effects|Hill") FFCSoundCue ConstellationArriveSound;
+    /** Plays a cue in 2D. Persisting sounds keep playing through a level change. */
+    UFUNCTION(BlueprintCallable, Category="Audio") void PlayCue(const FFCSoundCue& Cue, bool bPersistAcrossLevels=false);
 
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") TArray<FFCHandState> Hands;
     UPROPERTY(BlueprintReadOnly, Category="Camp|State") int32 ActiveHand = 1;
@@ -272,6 +335,19 @@ private:
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> FireMID;
     UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> HandMarkers;
     UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> LakeFishingLineVisual;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> ForestAudio;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> InsectAudio;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> SceneAudio;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> SkyAudio;
+    UPROPERTY(Transient) TObjectPtr<UAudioComponent> FireAudio;
+    float SceneAudioLevel = 1;
+    float SkyAudioLevel = 0;
+    float FireAudioLevel = -1;
+    void SetDefaultAudioAssets();
+    void InitializeAudio();
+    void UpdateAudio();
+    UAudioComponent* StartAmbience(USoundBase* Sound, float Volume, float InitialLevel, bool bSpatial=false, const FVector& Location=FVector::ZeroVector);
+    void PlayCueDelayed(const FFCSoundCue& Cue, float DelaySeconds);
     bool PreviousGrip[2] = {false,false};
     bool GripLatch[2] = {false,false};
     bool OSCTrackedState[2] = {true,true};
